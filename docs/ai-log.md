@@ -6,14 +6,14 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** Explained the Build 1 capstone setup, how to run the demo and benchmark, how to double 'BOOKINGS' to test lookup scaling, and how to record an entry in 'docs/ai-log.md'.
+- **What came back:**Instructions to run 'npm run demo'. run 'npm run benchmark',double 'BOOKINGS' in 'scripts/benchmark-lookup.js' and re-run to observe 'Array.find' vs. 'Map.get', read the domain modules in order, and log the four required prompt/ review in ''docs/ai-log.md'.
+- **What was wrong (or "nothing"):**the first trial gave me an error message because i failed to set the repository through the right directory pathway, i hasd to reset my terminal using the 'cd das-2026-capstone-project-main'
 
 ### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:**How to implement event search, filtering, and a stablemerge sort comparator, plus automated tests using 'node:test' for Build 2.
+- **What came back:**Guidance on pure functions, comparators, stability, user stories/acceptance criteria, and running tests with Node's built-in test runner.
+- **What was wrong (or "nothing"):**Nothing
 
 ## Build 3
 
