@@ -12,6 +12,13 @@ export function requireText(value, field) {
   return value.trim();
 }
 
+export function requireOptionalText(value, field) {
+  if (typeof value !== 'string') {
+    throw new DomainError('VALIDATION', `${field} must be text`);
+  }
+  return value.trim();
+}
+
 export function requireWholeNumber(value, field, min) {
   if (!Number.isInteger(value) || value < min) {
     throw new DomainError('VALIDATION', `${field} must be a whole number of at least ${min}`);
