@@ -11,6 +11,7 @@ import {
   MAX_TICKETS_PER_BOOKING,
   assertSeatsAvailable,
   requireDate,
+  requireOptionalText,
   requireQuantity,
   requireText,
   requireWholeNumber,
@@ -50,7 +51,7 @@ export function createEvent(store, { title, city, venue = '', startsAt, organize
     organizerId,
     title: requireText(title, 'Title'),
     city: requireText(city, 'City'),
-    venue: String(venue).trim(),
+    venue: requireOptionalText(venue, 'Venue'),
     startsAt: requireDate(startsAt, 'startsAt'),
     status: 'draft',
     tierIds: [],
@@ -95,6 +96,7 @@ export function listEventSummaries(store, { publishedOnly = true } = {}) {
 
 export function bookTickets(store, tierId, userId, quantity) {
   const tier = getTier(store, tierId);
+  requireText(userId, 'User ID');
   requireQuantity(quantity);
   assertSeatsAvailable(tier, quantity);
 
@@ -137,6 +139,7 @@ export function cancelBooking(store, reference) {
 
 export function joinWaitlist(store, tierId, userId, quantity) {
   const tier = getTier(store, tierId);
+  requireText(userId, 'User ID');
   requireQuantity(quantity);
   if (seatsLeft(tier) >= quantity) {
     throw new DomainError('NOT_SOLD_OUT', 'Seats are available, so book them instead');

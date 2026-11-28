@@ -3,6 +3,13 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 1
+
+### Prompt 1: Build 1 prompt (docs/build-1.md)
+- **What I asked:** Create the terminal-only domain core for the Event Ticketing capstone: domain errors, cryptographically generated IDs and readable booking references, a linked-list FIFO waitlist, event and ticket-tier management, booking and cancellation rules, fast booking-reference lookup, a demo and a benchmark.
+- **What came back:** The domain modules, validation helpers, in-memory inventory store, linked-list queue, terminal demo, and benchmark comparing Array.find with Map.get.
+- **What was wrong (or "nothing"):** The implementation needed stronger input validation and safeguards around invalid user IDs and failed bookings. I added validation for blank user IDs, verified that failed bookings leave inventory and booking records unchanged, and added tests confirming that cancellation releases seats only once. I also verified whole-cent money calculations, FIFO behaviour and fast reference lookup. The final test suite passed all 196 tests.
+
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
