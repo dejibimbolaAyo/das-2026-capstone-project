@@ -7,6 +7,7 @@ import {
 import { assertTransition } from '../domain/bookingStateMachine.js';
 import { DomainError } from '../domain/errors.js';
 
+
 // Create a booking
 export async function createBooking(repository, tierId, userId, quantity) {
   const tier = await repository.getTierById(tierId);
@@ -18,7 +19,10 @@ export async function createBooking(repository, tierId, userId, quantity) {
   const event = await repository.getEventById(tier.eventId);
 
   if (!event || event.status !== 'published') {
-    throw new DomainError('INVALID_STATE', 'Tickets can only be booked for published events');
+    throw new DomainError(
+      'INVALID_STATE',
+      'Tickets can only be booked for published events'
+    );
   }
 
   const store = createStore();
@@ -26,11 +30,21 @@ export async function createBooking(repository, tierId, userId, quantity) {
 
   const booking = bookDomainTickets(store, tierId, userId, quantity);
 
+  if (repository.createBookingAtomically) {
+    return repository.createBookingAtomically(
+      tierId,
+      userId,
+      quantity,
+      booking
+    );
+  }
+
   await repository.updateTier(tierId, tier);
   await repository.createBooking(booking);
 
   return booking;
 }
+
 
 // Pay for a booking
 export async function payBooking(
@@ -96,10 +110,14 @@ export async function cancelUnpaidBooking(repository, reference, userId) {
 
   const cancelledBooking = cancelDomainBooking(store, reference);
 
-  await repository.updateTier(tier.id, tier);
-  await repository.updateBooking(reference, cancelledBooking);
+  if (repository.cancelBookingAtomically) {
+  return repository.cancelBookingAtomically(reference);
+}
 
-  return cancelledBooking;
+await repository.updateTier(tier.id, tier);
+await repository.updateBooking(reference, cancelledBooking);
+
+return cancelledBooking;
 }
 
   
