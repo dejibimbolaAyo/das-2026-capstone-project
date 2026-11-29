@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "demo": "node scripts/demo.js",
     "benchmark": "node scripts/benchmark-lookup.js"
   }

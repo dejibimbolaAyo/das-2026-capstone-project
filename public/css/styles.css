@@ -1,0 +1,256 @@
+
+/* General styles */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background-color: #f8fafc;
+  color: #1e293b;
+  line-height: 1.6;
+}
+
+.container {
+  width: 90%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+/* Header */
+.site-header {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.navigation {
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+}
+
+.logo {
+  color: #1e293b;
+  font-size: 1.3rem;
+  font-weight: bold;
+}
+
+/* Hero section */
+.hero {
+  padding: 45px 0 25px;
+}
+
+.hero h1 {
+  margin-bottom: 8px;
+  font-size: 2.2rem;
+}
+
+.hero p {
+  color: #64748b;
+}
+
+/* Filters */
+.filters,
+.events-section,
+.ticket-section,
+.checkout-section {
+  background-color: #ffffff;
+  padding: 25px;
+  margin: 25px 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.filters h2,
+.events-section h2,
+.ticket-section h2,
+.checkout-section h2 {
+  margin-top: 0;
+}
+
+#filter-form {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-group label,
+.ticket-card label {
+  font-weight: bold;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #ffffff;
+}
+
+input:focus,
+select:focus {
+  outline: 2px solid #93c5fd;
+  border-color: #2563eb;
+}
+
+/* Buttons */
+button {
+  padding: 11px 18px;
+  border: none;
+  border-radius: 6px;
+  background-color: #2563eb;
+  color: #ffffff;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+
+button:disabled {
+  background-color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.secondary-button {
+  background-color: #e2e8f0;
+  color: #1e293b;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background-color: #cbd5e1;
+}
+
+/* Event cards */
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.event-card,
+.ticket-card {
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #ffffff;
+}
+
+.event-card h3,
+.ticket-card h3 {
+  margin-top: 0;
+}
+
+.event-card p,
+.ticket-card p {
+  color: #475569;
+}
+
+.event-card a {
+  display: inline-block;
+  margin-top: 10px;
+  font-weight: bold;
+}
+
+/* Event details */
+#event-information {
+  padding: 25px 0;
+}
+
+.back-link {
+  margin-top: 25px;
+}
+
+/* Ticket tiers */
+#ticket-tiers {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.ticket-card input {
+  margin: 8px 0 15px;
+}
+
+.ticket-card button {
+  display: block;
+  width: 100%;
+}
+
+/* Checkout */
+.checkout-section {
+  border: 2px solid #2563eb;
+}
+
+#countdown {
+  font-weight: bold;
+  color: #b45309;
+  margin: 20px 0;
+}
+
+#payment-message {
+  font-weight: bold;
+  margin-top: 15px;
+}
+
+#payment-form {
+  max-width: 450px;
+}
+
+#payment-form button {
+  margin-top: 15px;
+  width: 100%;
+}
+
+/* Footer */
+.site-footer {
+  margin-top: 50px;
+  padding: 20px 0;
+  background-color: #1e293b;
+  color: #ffffff;
+  text-align: center;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 650px) {
+  .hero h1 {
+    font-size: 1.8rem;
+  }
+
+  #filter-form,
+  .events-grid,
+  #ticket-tiers {
+    grid-template-columns: 1fr;
+  }
+
+  .filters,
+  .events-section,
+  .ticket-section,
+  .checkout-section {
+    padding: 18px;
+  }
+}

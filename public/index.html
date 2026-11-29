@@ -1,14 +1,92 @@
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing</title>
+    <meta
+      name="description"
+      content="Browse events and book your tickets."
+    >
+    <title>Discover Events | Event Ticketing</title>
+    <link rel="stylesheet" href="./css/styles.css">
+    <script type="module" src="./js/pages/home.js"></script>
   </head>
+
   <body>
-    <main>
-      <h1>Event Ticketing</h1>
-      <p>The Build 3 server is running.</p>
+    <header class="site-header">
+      <nav class="container navigation" aria-label="Main navigation">
+        <a class="logo" href="./index.html">Event Ticketing</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <h1>Discover Events</h1>
+        <p>Find events, explore experiences, and book your tickets.</p>
+      </section>
+
+      <section class="filters" aria-labelledby="filter-heading">
+        <h2 id="filter-heading">Find your next event</h2>
+
+        <form id="filter-form">
+          <div class="form-group">
+            <label for="search-input">Search events</label>
+            <input
+              type="search"
+              id="search-input"
+              name="query"
+              placeholder="Search by event name..."
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="city-filter">City</label>
+            <select id="city-filter" name="city">
+              <option value="">All cities</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="max-price">Maximum ticket price (₦)</label>
+            <input
+              type="number"
+              id="max-price"
+              name="maxPrice"
+              min="0"
+              placeholder="Enter maximum price"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="sort-filter">Sort events by</label>
+            <select id="sort-filter" name="sortBy">
+              <option value="date">Date</option>
+              <option value="price">Price</option>
+              <option value="availability">Availability</option>
+            </select>
+          </div>
+
+          <button type="submit">Apply filters</button>
+          <button type="reset" class="secondary-button">Clear filters</button>
+        </form>
+      </section>
+
+      <section class="events-section" aria-labelledby="events-heading">
+        <h2 id="events-heading">Available Events</h2>
+
+        <p id="events-message" role="status" aria-live="polite">
+          Loading events...
+        </p>
+
+        <div id="events-list" class="events-grid"></div>
+      </section>
     </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>Event Ticketing</p>
+      </div>
+    </footer>
   </body>
 </html>

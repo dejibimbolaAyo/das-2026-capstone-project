@@ -1,0 +1,83 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="View event details and book your tickets."
+    >
+    <title>Event Details | Event Ticketing</title>
+    <link rel="stylesheet" href="./css/styles.css">
+    <script type="module" src="./js/pages/event.js"></script>
+  </head>
+
+  <body>
+    <header class="site-header">
+      <nav class="container navigation" aria-label="Main navigation">
+        <a class="logo" href="./index.html">Event Ticketing</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <p class="back-link">
+        <a href="./index.html">← Back to events</a>
+      </p>
+
+      <section id="event-details" aria-labelledby="event-title">
+        <p id="event-message" role="status" aria-live="polite">
+          Loading event details...
+        </p>
+
+        <div id="event-information"></div>
+      </section>
+
+      <section class="ticket-section" aria-labelledby="ticket-heading">
+        <h2 id="ticket-heading">Choose your tickets</h2>
+
+        <div id="ticket-tiers"></div>
+      </section>
+
+      <section
+        id="checkout-section"
+        class="checkout-section"
+        aria-labelledby="checkout-heading"
+        hidden
+      >
+        <h2 id="checkout-heading">Checkout</h2>
+
+        <div id="booking-summary"></div>
+
+        <p id="countdown" role="timer" aria-live="off"></p>
+
+        <form id="payment-form">
+          <div class="form-group">
+            <label for="card-number">Mock card number</label>
+            <input
+              type="text"
+              id="card-number"
+              name="cardNumber"
+              inputmode="numeric"
+              autocomplete="cc-number"
+              placeholder="Enter mock card number"
+              required
+            >
+          </div>
+
+          <button type="submit" id="pay-button">
+            Pay now
+          </button>
+        </form>
+
+        <p id="payment-message" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>Event Ticketing</p>
+      </div>
+    </footer>
+  </body>
+</html>
