@@ -33,6 +33,9 @@ Every error has the same shape:
 | `FORBIDDEN` | 403 | Not your event or not your booking |
 | `NOT_FOUND` | 404 | No such event, tier, booking or route |
 | `SOLD_OUT`, `INVALID_STATE`, `INVALID_TRANSITION` | 409 | The request clashes with the current state |
+| `BOOKING_EXPIRED` | 409 | The time to pay for the booking ran out (Build 8) |
+| `EVENT_STARTED` | 409 | A paid booking cannot be cancelled once the event has started (Build 8) |
+| `NOT_SOLD_OUT`, `ALREADY_ON_WAITLIST`, `OFFER_EXPIRED` | 409 | A waitlist rule was broken (Build 8) |
 
 ## 1. Create an event (organizer)
 
@@ -143,16 +146,78 @@ curl -s -X POST http://localhost:3000/api/bookings/$REF/pay \
 
 Paying again gets `409 INVALID_TRANSITION`, and the card is not charged a second time.
 
-## 9. Cancel an unpaid booking (the attendee who made it)
+## 9. Cancel a booking, and the refund (the attendee who made it)
 
-Make a second booking (step 6) and cancel it. Its seats go back to the tier.
+Calls from here on use a login token, as in Build 7 (`ATTENDEE_TOKEN` comes from
+`POST /api/auth/login`). The `x-user-id` header in the steps above is from Build 4.
+
+An unpaid booking is cancelled and its seats go back to the tier:
 
 ```bash
-curl -s -X POST http://localhost:3000/api/bookings/$REF/cancel -H 'x-user-id: ada'
+curl -s -X POST http://localhost:3000/api/bookings/$REF/cancel \
+  -H "authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
-`200` with `"status":"cancelled"`. A paid booking gets `409 INVALID_STATE`:
-cancelling paid bookings means refunds, which arrive in Build 8.
+`200` with `"status":"cancelled"`.
+
+A **paid** booking is refunded by how long is left before the event starts:
+
+| Time left | Refund |
+|---|---|
+| 7 days or more | 100% |
+| 2 days or more | 50% |
+| Less than 2 days | nothing, but the seats are still released |
+
+Ask first, to show the amount before the attendee confirms (nothing changes):
+
+```bash
+curl -s http://localhost:3000/api/bookings/$REF/refund \
+  -H "authorization: Bearer $ATTENDEE_TOKEN"
+# {"percent":50,"refundCents":250000}
+```
+
+Then cancel. The response has `"status":"refunded"` and `refundCents` (or
+`"status":"cancelled"` with `0` when nothing goes back). Cancelling again gets
+`409 INVALID_TRANSITION` and the seats are not released a second time. Once the
+event has started, cancelling a paid booking gets `409 EVENT_STARTED`.
+
+## 10. Unpaid bookings expire
+
+A pending booking has a `holdExpiresAt` time. If it is not paid by then, the
+server cancels it and puts its seats back on sale. Paying after that gets
+`409 BOOKING_EXPIRED`.
+
+## 11. The waitlist (the attendee)
+
+When a tier is sold out, join the line:
+
+```bash
+curl -s -X POST http://localhost:3000/api/waitlist \
+  -H 'content-type: application/json' -H "authorization: Bearer $ATTENDEE_TOKEN" \
+  -d '{"tierId":"'$TIER_ID'","quantity":1}'
+```
+
+`201` with `"status":"waiting"`. A tier that still has seats gets `409 NOT_SOLD_OUT`,
+and joining twice gets `409 ALREADY_ON_WAITLIST`.
+
+When seats are freed (a cancellation, or an unpaid booking expiring), the person
+who has waited longest is **offered** them. The seats are held for that person
+until `offerExpiresAt`; if they do not accept in time, the offer passes to the
+next person. See your entries:
+
+```bash
+curl -s http://localhost:3000/api/waitlist -H "authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+Accept an offer. This creates an ordinary unpaid booking (nobody is charged),
+which you then pay for as in step 8:
+
+```bash
+curl -s -X POST http://localhost:3000/api/waitlist/$ENTRY_ID/accept \
+  -H "authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+`201` with the new booking. After the offer's time is up you get `409 OFFER_EXPIRED`.
 
 ## Health check
 

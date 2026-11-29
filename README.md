@@ -177,3 +177,14 @@ npm run oversell   # 50 people try to book the last seat at the same moment
 `npm run oversell` runs the race twice. The Build 4 way (read the tier, check in JavaScript, then save) lets all 50 bookings through. The Build 5 way takes the seats with one atomic statement, `UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? <= capacity`, and only the request that changed a row gets the seat: 1 succeeds, 49 get `SOLD_OUT`. `test/oversell.test.js` proves it, and fails if the fix is removed.
 
 The server's database lives in `data/ticketing.db` (set `DATABASE_PATH` to use another file). Delete the `data/` folder to start again. The schema, with its PRIMARY KEY, FOREIGN KEY, UNIQUE and CHECK constraints, is in `src/db/schema.sql`.
+
+## Build 8: refunds, expiry and the waitlist
+
+Cancelling a **paid** booking now refunds by the policy: 100% at 7 days or more before the event, 50% at 2 days or more, nothing under 2 days. The seats are released exactly once, even if the cancel request is sent twice.
+
+An unpaid booking holds its seats for 10 minutes (`HOLD_MINUTES` in `src/config.js`). After that the server cancels it and the seats go back on sale. When a sold-out tier gets a seat back, the person who has waited longest is offered it for 30 minutes (`OFFER_MINUTES`), then it passes to the next person. Accepting an offer creates an unpaid booking, which is paid for as usual.
+
+The server checks for expired holds and offers every 30 seconds (`src/jobs/maintenance.js`). The new calls are in [docs/api-examples.md](docs/api-examples.md) and at `/docs`.
+
+An existing `data/ticketing.db` is upgraded automatically the next time the server starts.
+
