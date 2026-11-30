@@ -20,6 +20,31 @@ export function summarizeEvent(event, tiers) {
 }
 
 function parseDate(value, field, { endOfDay = false } = {}) {
+  if (typeof value !== 'string') throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth) {
+      throw new DomainError('VALIDATION', `${field} must be a valid date`);
+    }
+  } else if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  } else {
+    const datePrefix = value.slice(0, 10);
+    const prefix = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePrefix);
+    if (prefix) {
+      const year = Number(prefix[1]);
+      const month = Number(prefix[2]);
+      const day = Number(prefix[3]);
+      const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      if (month < 1 || month > 12 || day < 1 || day > daysInMonth) {
+        throw new DomainError('VALIDATION', `${field} must be a valid date`);
+      }
+    }
+  }
   const time = new Date(value).getTime();
   if (Number.isNaN(time)) throw new DomainError('VALIDATION', `${field} must be a valid date`);
   // "2026-12-05" as an upper bound should include the whole of the 5th.
@@ -38,7 +63,7 @@ export function filterEvents(summaries, { q, city, from, to, maxPriceCents, only
   }
 
   return summaries.filter((event) => {
-    if (text && !`${event.title} ${event.venue}`.toLowerCase().includes(text)) return false;
+    if (text && !event.title.toLowerCase().includes(text) && !event.venue.toLowerCase().includes(text)) return false;
     if (wantedCity && event.city.toLowerCase() !== wantedCity) return false;
 
     const startsAt = new Date(event.startsAt).getTime();
@@ -60,7 +85,7 @@ const byTitleThenId = (a, b) =>
   compareText(a.title.toLowerCase(), b.title.toLowerCase()) || compareText(a.id, b.id);
 
 const SORTERS = {
-  // ISO date strings sort correctly as plain text.
+  // ISO date strings sort chronologically; equal timestamps tie by title and id.
   date: (a, b) => compareText(a.startsAt, b.startsAt) || byTitleThenId(a, b),
   // Events with no tiers have no price: put them last.
   price: (a, b) => {

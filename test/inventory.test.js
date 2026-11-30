@@ -5,6 +5,7 @@ import {
   createEvent,
   addTier,
   publishEvent,
+  unpublishEvent,
   bookTickets,
   cancelBooking,
   joinWaitlist,
@@ -49,6 +50,12 @@ describe('inventory', () => {
       const empty = createEvent(store, { title: 'Empty', city: 'Abuja', startsAt: '2026-12-06' });
       throwsCode(() => publishEvent(store, empty.id), 'INVALID_STATE');
       assert.equal(publishEvent(store, event.id).status, 'published');
+    });
+
+    it('unpublishes a published event back to draft', () => {
+      const published = publishEvent(store, event.id);
+      assert.equal(unpublishEvent(store, published.id).status, 'draft');
+      assert.equal(published.status, 'draft');
     });
   });
 
