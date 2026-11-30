@@ -4,8 +4,8 @@
 
 import { referenceCode } from '../src/domain/ids.js';
 
-const BOOKINGS = 100_000;
-const LOOKUPS = 500;
+const BOOKINGS = 200_000;
+const LOOKUPS = 1000;
 
 const list = [];
 const map = new Map();

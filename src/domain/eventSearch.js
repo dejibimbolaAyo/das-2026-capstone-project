@@ -21,7 +21,10 @@ export function summarizeEvent(event, tiers) {
 
 function parseDate(value, field, { endOfDay = false } = {}) {
   const time = new Date(value).getTime();
-  if (Number.isNaN(time)) throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  // Reject calendar dates that JavaScript silently normalizes (e.g. Feb 30).
+  const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const validCalendarDate = !dateOnly || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  if (Number.isNaN(time) || !validCalendarDate) throw new DomainError('VALIDATION', `${field} must be a valid date`);
   // "2026-12-05" as an upper bound should include the whole of the 5th.
   const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(String(value));
   return endOfDay && isDateOnly ? time + 24 * 60 * 60 * 1000 - 1 : time;
