@@ -3,7 +3,7 @@
 // The API (Build 4) uses src/services/ and src/repositories/ instead. This file
 // stays for `npm run demo` and shares its input rules via validation.js.
 
-import { newId, referenceCode } from './ids.js';
+import { newId, newReference } from './ids.js';
 import { Queue } from './waitlistQueue.js';
 import { DomainError } from './errors.js';
 import { summarizeEvent } from './eventSearch.js';
@@ -47,7 +47,7 @@ function getEvent(store, eventId) {
 export function createEvent(store, { title, city, venue = '', startsAt, organizerId }) {
   const event = {
     id: newId(),
-    organizerId,
+    organizerId: requireText(organizerId, 'Organizer ID'),
     title: requireText(title, 'Title'),
     city: requireText(city, 'City'),
     venue: String(venue).trim(),
@@ -94,6 +94,9 @@ export function listEventSummaries(store, { publishedOnly = true } = {}) {
 }
 
 export function bookTickets(store, tierId, userId, quantity) {
+  tierId = requireText(tierId, 'Tier ID');
+  userId = requireText(userId, 'User ID');
+
   const tier = getTier(store, tierId);
   requireQuantity(quantity);
   assertSeatsAvailable(tier, quantity);
@@ -102,7 +105,7 @@ export function bookTickets(store, tierId, userId, quantity) {
 
   let reference;
   do {
-    reference = referenceCode();
+    reference = newReference();
   } while (store.bookingsByReference.has(reference));
 
   const booking = {
@@ -121,6 +124,7 @@ export function bookTickets(store, tierId, userId, quantity) {
 }
 
 export function findBookingByReference(store, reference) {
+  reference = requireText(reference, 'Booking reference');
   return store.bookingsByReference.get(reference);
 }
 
@@ -136,6 +140,9 @@ export function cancelBooking(store, reference) {
 }
 
 export function joinWaitlist(store, tierId, userId, quantity) {
+  tierId = requireText(tierId, 'Tier ID');
+  userId = requireText(userId, 'User ID');
+
   const tier = getTier(store, tierId);
   requireQuantity(quantity);
   if (seatsLeft(tier) >= quantity) {

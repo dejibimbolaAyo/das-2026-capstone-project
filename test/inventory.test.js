@@ -46,9 +46,31 @@ describe('inventory', () => {
     });
 
     it('cannot publish an event with no tiers', () => {
-      const empty = createEvent(store, { title: 'Empty', city: 'Abuja', startsAt: '2026-12-06' });
+      const empty = createEvent(store, {
+        title: 'Empty',
+        city: 'Abuja',
+        startsAt: '2026-12-06',
+        organizerId: 'org-1',
+      });
+
       throwsCode(() => publishEvent(store, empty.id), 'INVALID_STATE');
       assert.equal(publishEvent(store, event.id).status, 'published');
+    });
+
+    it('rejects missing or blank organizer IDs', () => {
+      for (const organizerId of ['', '   ', undefined, null]) {
+        throwsCode(
+          () => createEvent(store, {
+            title: 'Test Event',
+            city: 'Lagos',
+            startsAt: '2026-12-05',
+            organizerId,
+          }),
+          'VALIDATION',
+        );
+      }
+
+      assert.equal(store.events.size, 1);
     });
   });
 
@@ -62,8 +84,15 @@ describe('inventory', () => {
 
     it('rejects a booking bigger than the seats left, and changes nothing', () => {
       bookTickets(store, tier.id, 'ada', 2);
+
+      const bookingsBefore = store.bookings.size;
+      const referencesBefore = store.bookingsByReference.size;
+
       throwsCode(() => bookTickets(store, tier.id, 'bayo', 2), 'SOLD_OUT');
+
       assert.equal(seatsLeft(tier), 1);
+      assert.equal(store.bookings.size, bookingsBefore);
+      assert.equal(store.bookingsByReference.size, referencesBefore);
     });
 
     it('lets the last ticket be booked, then reports sold out', () => {
@@ -83,6 +112,22 @@ describe('inventory', () => {
       assert.match(booking.reference, /^[A-Z2-9]{8}$/);
       assert.equal(findBookingByReference(store, booking.reference), booking);
       assert.equal(findBookingByReference(store, 'NOPE0000'), undefined);
+    });
+
+    it('rejects missing or blank booking references', () => {
+      for (const reference of ['', '   ', undefined, null]) {
+        throwsCode(() => findBookingByReference(store, reference), 'VALIDATION');
+      }
+    });
+
+    it('rejects missing or blank user IDs', () => {
+      for (const userId of ['', '   ', undefined, null]) {
+        throwsCode(() => bookTickets(store, tier.id, userId, 1), 'VALIDATION');
+      }
+
+      assert.equal(seatsLeft(tier), 3);
+      assert.equal(store.bookings.size, 0);
+      assert.equal(store.bookingsByReference.size, 0);
     });
   });
 
@@ -118,6 +163,16 @@ describe('inventory', () => {
       cancelBooking(store, booking.reference);
       assert.equal(offerNextOnWaitlist(store, tier.id).userId, 'ada');
       assert.equal(offerNextOnWaitlist(store, tier.id).userId, 'chidi');
+    });
+
+    it('rejects missing or blank user IDs', () => {
+      bookTickets(store, tier.id, 'bayo', 3);
+
+      for (const userId of ['', '   ', undefined, null]) {
+        throwsCode(() => joinWaitlist(store, tier.id, userId, 1), 'VALIDATION');
+      }
+
+      assert.equal(store.waitlists.get(tier.id).size, 0);
     });
   });
 });
