@@ -77,6 +77,12 @@ describe('event search', () => {
       assert.ok(!titles(filterEvents(summaries, { onlyAvailable: true })).includes('Sold Out Gig'));
     });
 
+    it('rejects impossible calendar dates', () => {
+      assert.throws(() => filterEvents(summaries, { to: '2026-02-30' }), (error) =>
+        error instanceof DomainError && error.code === 'VALIDATION',
+      );
+    });
+
     it('rejects nonsense input', () => {
       assert.throws(() => filterEvents(summaries, { from: 'yesterday-ish' }), DomainError);
       assert.throws(() => filterEvents(summaries, { maxPriceCents: -5 }), DomainError);
@@ -107,6 +113,21 @@ describe('event search', () => {
       assert.deepEqual(titles(summaries), before);
       assert.throws(() => sortEvents(summaries, 'constructor'), DomainError);
     });
+
+    it('keeps same-day events in title order and handles an empty list', () => {
+      const sameDay = [
+        { id: '2', title: 'Zulu', startsAt: '2026-12-05T17:00:00Z', minPriceCents: 100, seatsLeft: 1 },
+        { id: '1', title: 'Alpha', startsAt: '2026-12-05T17:00:00Z', minPriceCents: 100, seatsLeft: 1 },
+      ];
+      assert.deepEqual(titles(sortEvents(sameDay, 'date')), ['Alpha', 'Zulu']);
+      assert.deepEqual(sortEvents([], 'date'), []);
+    });
+  });
+
+  it('does not change the original list when filtering', () => {
+    const before = summaries.map((event) => event.title);
+    filterEvents(summaries, { city: 'lagos' });
+    assert.deepEqual(summaries.map((event) => event.title), before);
   });
 
   it('searchEvents filters then sorts', () => {

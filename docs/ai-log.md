@@ -13,14 +13,14 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** Implement the Build 2 search, filter, merge-sort, publishing, ticket-tier and booking rules, plus acceptance-criteria tests and an npm test script.
+- **What came back:** Merge sort, pure event-search functions, in-memory publish/list logic, domain tests and the completed `npm test` script. The later repository/API work also exposed these rules through the real service and HTTP layers.
+- **What was wrong (or "nothing"):** Added strict calendar-date validation, separate title/venue matching, an in-memory `unpublishEvent` helper, and explicit S04 acceptance criteria. No merge-sort stability or mutation issues were found.
 
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+### Prompt 2: Review Build 2 against the existing repo and add missing tests
+- **What I asked:** I compared docs/build-2.md with the repo and asked the AI to find which Build 2 acceptance criteria had no test, then write the missing tests.
+- **What came back:** A new file, `test/build2-gaps.test.js`, with 12 tests: empty lists, filter and search leaving the original list unchanged, events with no tiers left out of price filters and last in the price sort, searching "JAZZ" in capitals, a 5 PM event with `to` set to its date, every VALIDATION error for bad dates, prices and sort options, and `mergeSort` never calling `Array.prototype.sort` and always returning a new array.
+- **What was wrong (or "nothing"):** The 12 new tests passed. But when I ran the full suite, 5 older tests failed. Earlier, Copilot in VS Code had edited `eventSearch.js` so that sorting by date compared only the calendar day. Events on the same day then sorted by title instead of time, which broke the date-sort tests in `api.test.js` and `eventSearch.test.js` (3 tests, each run on the memory and SQLite repositories). I found this with `git status` and `git diff`. When I checked the file again, date sorting compared full timestamps once more, and all 216 tests passed. I kept Copilot's good changes: strict calendar-date validation (it rejects dates like 2026-02-31) and matching title and venue separately.
 
 ## Build 3
 

@@ -27,11 +27,42 @@ export function requireWholeNumber(value, field, min) {
 }
 
 export function requireDate(value, field) {
-  const date = new Date(value);
-  if (value === undefined || value === null || Number.isNaN(date.getTime())) {
+  if (typeof value !== 'string') {
     throw new DomainError('VALIDATION', `${field} must be a valid date`);
   }
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const isoWithTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(value);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    if (!isRealCalendarDate(year, month, day)) {
+      throw new DomainError('VALIDATION', `${field} must be a valid date`);
+    }
+  } else if (!isoWithTime) {
+    throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  }
+  if (!dateOnly) {
+    const datePrefix = value.slice(0, 10);
+    const prefix = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePrefix);
+    const year = Number(prefix[1]);
+    const month = Number(prefix[2]);
+    const day = Number(prefix[3]);
+    if (!isRealCalendarDate(year, month, day)) {
+      throw new DomainError('VALIDATION', `${field} must be a valid date`);
+    }
+  }
   return date.toISOString();
+}
+
+function isRealCalendarDate(year, month, day) {
+  if (month < 1 || month > 12 || day < 1) return false;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day <= daysInMonth;
 }
 
 export function requireQuantity(quantity) {
