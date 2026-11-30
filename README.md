@@ -63,11 +63,11 @@ For every Build class, work on a branch named `build-N` (for example `build-2`),
 
 ## Stack
 
-- **Frontend:** HTML, CSS, JavaScript (no framework)
+- **Frontend:** React, Vite, JavaScript, and Material UI (`event-ui/`)
 - **Backend:** Node.js 22.13 or newer, JavaScript API
 - **Database:** SQLite
 - **Tests:** Node's built-in test runner
-- No outside packages are needed. Check your Node version with `node --version`.
+- The API uses Node built-ins; the frontend dependencies are listed in `event-ui/package.json`. Check your Node version with `node --version`.
 
 ## Build 1: run it
 
@@ -166,6 +166,14 @@ To use Hoppscotch, import `docs/hoppscotch/build-4.collection.json` (Collections
 
 For a walkthrough in the terminal, follow [docs/api-examples.md](docs/api-examples.md): every call, with `curl`, in the order create, publish, book, pay.
 
+## Build 9: signed tickets and staff check-in
+
+The API requires a stable `TICKET_SECRET` of at least 32 characters to issue QR codes. Copy `.env.example` values into your shell or local environment manager; never commit real secrets. `AUTH_SECRET` is a separate key for login sessions.
+
+The React attendee page (`event-ui`, `/tickets`) displays a QR code for each paid booking. Staff sign in with the staff role and check tickets in from `/staff` by entering the event ID and pasting/scanning the QR value. The API validates the signature and event, then uses a conditional SQLite update so simultaneous scans admit only one request.
+
+Run the API with `TICKET_SECRET` set, then run `npm run seed` if you want sample events. In another terminal, run `npm ci` and `npm run dev` from `event-ui/`. The API applies a Content Security Policy, security headers, and per-IP limits to login and check-in attempts. See [docs/security-checklist.md](docs/security-checklist.md) for the controls.
+
 ## Build 5: SQLite and the last ticket
 
 ```bash
@@ -177,3 +185,9 @@ npm run oversell   # 50 people try to book the last seat at the same moment
 `npm run oversell` runs the race twice. The Build 4 way (read the tier, check in JavaScript, then save) lets all 50 bookings through. The Build 5 way takes the seats with one atomic statement, `UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? <= capacity`, and only the request that changed a row gets the seat: 1 succeeds, 49 get `SOLD_OUT`. `test/oversell.test.js` proves it, and fails if the fix is removed.
 
 The server's database lives in `data/ticketing.db` (set `DATABASE_PATH` to use another file). Delete the `data/` folder to start again. The schema, with its PRIMARY KEY, FOREIGN KEY, UNIQUE and CHECK constraints, is in `src/db/schema.sql`.
+
+## Render free preview
+
+The repository includes a Render Blueprint in `render.yaml`. Push the project to a GitHub repository, then create a Blueprint in Render and select that repository. Render builds the React app and starts the Node server, which serves both the app and API.
+
+This free preview uses temporary local storage: SQLite data and uploaded event images can be lost when the service restarts or redeploys. Payments are simulated, and this setup is not suitable for production or real customer data.

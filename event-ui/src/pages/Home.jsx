@@ -13,6 +13,7 @@ import {
   Switch,
   TextField,
   Typography,
+  Paper,
 } from '@mui/material';
 import EventCard from '../components/EventCard.jsx';
 import { useEvents } from '../hooks/useEvents.js';
@@ -73,15 +74,37 @@ function Results({ events, total, status, error, hasMore, loadMore, loadingMore,
 export default function Home() {
   const [q, setQ] = useState('');
   const [city, setCity] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
   const [sort, setSort] = useState('date');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
-  const list = useEvents({ q, city, onlyAvailable, sort });
+  const maxPriceCents = maxPrice === '' ? undefined : Math.round(Number(maxPrice) * 100);
+  const list = useEvents({ q, city, from, to, maxPriceCents: Number.isFinite(maxPriceCents) ? maxPriceCents : undefined, onlyAvailable, sort });
+
+  function clearFilters() {
+    setQ('');
+    setCity('');
+    setFrom('');
+    setTo('');
+    setMaxPrice('');
+    setOnlyAvailable(false);
+  }
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h4" component="h1">
-        Upcoming events
-      </Typography>
+      <Paper
+        sx={{
+          p: { xs: 3, md: 5 },
+          background: 'linear-gradient(135deg, #0B7A41 0%, #063d24 100%)',
+          color: 'white',
+        }}
+      >
+        <Typography variant="h3" component="h1" sx={{ mb: 1, fontSize: { xs: 32, md: 44 } }}>
+          Find your next experience
+        </Typography>
+        <Typography color="rgba(255,255,255,.78)">Discover events, reserve tickets, and keep every QR ticket in one place.</Typography>
+      </Paper>
 
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { md: 'center' } }}>
         <TextField
@@ -112,6 +135,33 @@ export default function Home() {
         <FormControlLabel
           control={<Switch checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} />}
           label="Only available"
+        />
+        <Button variant="text" onClick={clearFilters}>Clear filters</Button>
+      </Stack>
+
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+        <TextField
+          label="From date"
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+          sx={{ flex: 1 }}
+        />
+        <TextField
+          label="To date"
+          type="date"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+          sx={{ flex: 1 }}
+        />
+        <TextField
+          label="Maximum price (₦)"
+          type="number"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(e.target.value)}
+          sx={{ flex: 1 }}
         />
       </Stack>
 

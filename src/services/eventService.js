@@ -23,7 +23,7 @@ function requireObject(input) {
   return input;
 }
 
-export function createEventService({ repository }) {
+export function createEventService({ repository, imageStorage }) {
   async function getEvent(eventId) {
     const event = await repository.findEvent(eventId);
     if (!event) throw new DomainError('NOT_FOUND', 'Event not found');
@@ -78,6 +78,13 @@ export function createEventService({ repository }) {
       };
       const saved = await repository.insertTier(tier);
       return { ...saved, seatsLeft: saved.capacity - saved.sold };
+    },
+
+    async setEventImage(actorId, eventId, input) {
+      const event = await getOwnEvent(requireActor(actorId), eventId);
+      if (!imageStorage) throw new DomainError('INVALID_STATE', 'Event image uploads are not configured');
+      const imageUrl = await imageStorage.save({ eventId, ...input });
+      return withTiers(await repository.updateEvent({ ...event, imageUrl }));
     },
 
     async publishEvent(actorId, eventId) {

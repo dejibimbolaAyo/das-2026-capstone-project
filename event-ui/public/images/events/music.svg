@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" role="img">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#32104f"/><stop offset=".55" stop-color="#b3276c"/><stop offset="1" stop-color="#ff9a43"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffd36a" stop-opacity=".9"/><stop offset="1" stop-color="#ff4f8b" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h1200v600H0z"/>
+  <circle cx="850" cy="210" r="310" fill="url(#glow)"/>
+  <path fill="#160d32" d="M0 440q90-65 180 0t180 0 180 0 180 0 180 0 180 0 180 0v160H0z"/>
+  <g fill="#ffdc72" opacity=".8"><circle cx="172" cy="130" r="5"/><circle cx="405" cy="88" r="4"/><circle cx="1010" cy="103" r="6"/><circle cx="680" cy="75" r="3"/></g>
+  <g fill="#fff2d6" opacity=".85"><path d="M210 225h14v160h-14zM176 269h14v116h-14zM245 286h14v99h-14zM1000 223h14v162h-14zM965 273h14v112h-14zM1035 255h14v130h-14z"/></g>
+  <path fill="#ffcf5c" d="M570 194v145a39 39 0 1 1-19-34V166l132-28v158a39 39 0 1 1-19-34V164z"/>
+</svg>

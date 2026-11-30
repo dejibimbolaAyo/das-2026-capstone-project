@@ -13,6 +13,7 @@ export function createMemoryRepository() {
   const events = new Map(); // eventId -> event
   const tiers = new Map(); // tierId -> tier
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
+  const waitlistEntries = new Map(); // entryId -> waitlist entry
 
   return {
     async insertUser(user) {
@@ -92,6 +93,53 @@ export function createMemoryRepository() {
     async updateBooking(booking) {
       bookings.set(booking.reference, copy(booking));
       return copy(booking);
+    },
+    async checkInBooking(reference, eventId, checkedInAt) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.eventId !== eventId || booking.status !== 'paid') return false;
+      bookings.set(reference, { ...booking, status: 'checked_in', checkedInAt });
+      return true;
+    },
+    async listPendingBookings() {
+      return [...bookings.values()].filter((booking) => booking.status === 'pending').map(copy);
+    },
+    async insertWaitlistEntry(entry) {
+      const existing = [...waitlistEntries.values()].find(
+        (item) => item.tierId === entry.tierId && item.userId === entry.userId,
+      );
+      if (existing) throw new Error('UNIQUE constraint failed: waitlist_entries.tier_id, waitlist_entries.user_id');
+      waitlistEntries.set(entry.id, copy(entry));
+      return copy(waitlistEntries.get(entry.id));
+    },
+    async findWaitlistEntry(tierId, userId) {
+      return copy([...waitlistEntries.values()].find((item) => item.tierId === tierId && item.userId === userId));
+    },
+    async findWaitlistEntryById(id) {
+      return copy(waitlistEntries.get(id));
+    },
+    async listWaitlistEntries(tierId) {
+      return [...waitlistEntries.values()]
+        .filter((item) => item.tierId === tierId && item.status === 'waiting')
+        .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt))
+        .map(copy);
+    },
+    async listWaitlistForUser(userId) {
+      return [...waitlistEntries.values()].filter((item) => item.userId === userId).map(copy);
+    },
+    async offerWaitlistEntry(entryId, offerExpiresAt) {
+      const entry = waitlistEntries.get(entryId);
+      if (!entry || entry.status !== 'waiting') return false;
+      waitlistEntries.set(entryId, { ...entry, status: 'offered', offerExpiresAt });
+      return true;
+    },
+    async updateWaitlistEntry(entry) {
+      waitlistEntries.set(entry.id, copy(entry));
+      return copy(waitlistEntries.get(entry.id));
+    },
+    async listExpiredWaitlistOffers(nowIso) {
+      return [...waitlistEntries.values()]
+        .filter((item) => item.status === 'offered' && item.offerExpiresAt <= nowIso)
+        .map(copy);
     },
 
     close() {},

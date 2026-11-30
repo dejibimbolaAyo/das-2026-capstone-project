@@ -29,14 +29,14 @@ async function request(path, { method = 'GET', body } = {}) {
   }
 
   if (!response.ok) {
-    const { code = 'ERROR', message = 'Something went wrong' } = data?.error ?? {};
+    const { code = 'ERROR', message = 'Something went wrong', ...details } = data?.error ?? {};
     // A token that the server no longer accepts (expired, forged, secret changed):
     // forget it and tell the app, so it can show the login page.
     if (response.status === 401 && code === 'UNAUTHENTICATED' && token) {
       clearSession();
       window.dispatchEvent(new Event(SESSION_EXPIRED));
     }
-    throw Object.assign(new Error(message), { status: response.status, code });
+    throw Object.assign(new Error(message), { status: response.status, code, details });
   }
   return data;
 }
@@ -66,10 +66,12 @@ export function me() {
 // ---- events (everyone) ----
 
 // GET /api/events -> { events, total, limit, offset }. One page at a time.
-export function listEvents({ q = '', city = '', maxPriceCents, onlyAvailable = false, sort = 'date', limit = 20, offset = 0 } = {}) {
+export function listEvents({ q = '', city = '', from = '', to = '', maxPriceCents, onlyAvailable = false, sort = 'date', limit = 20, offset = 0 } = {}) {
   const params = new URLSearchParams();
   if (q.trim()) params.set('q', q.trim());
   if (city) params.set('city', city);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
   if (Number.isFinite(maxPriceCents)) params.set('maxPriceCents', String(maxPriceCents));
   if (onlyAvailable) params.set('onlyAvailable', 'true');
   params.set('sort', sort);
@@ -97,6 +99,30 @@ export function listMyBookings() {
   return request('/api/bookings');
 }
 
+export function refundPreview(reference) {
+  return request(`/api/bookings/${encodeURIComponent(reference)}/refund-preview`);
+}
+
+export function cancelBooking(reference) {
+  return request(`/api/bookings/${encodeURIComponent(reference)}/cancel`, { method: 'POST' });
+}
+
+export function joinWaitlist(tierId) {
+  return request(`/api/waitlist/${encodeURIComponent(tierId)}`, { method: 'POST' });
+}
+
+export function listMyWaitlist() {
+  return request('/api/waitlist');
+}
+
+export async function acceptWaitlistOffer(entryId) {
+  return withHold(await request(`/api/waitlist/offers/${encodeURIComponent(entryId)}/accept`, { method: 'POST' }));
+}
+
+export function checkInTicket({ code, eventId }) {
+  return request('/api/checkin', { method: 'POST', body: { code, eventId } });
+}
+
 // ---- organizer ----
 
 // GET /api/my/events -> { events: [...] }, drafts included
@@ -106,6 +132,10 @@ export function listMyEvents() {
 
 export function createEvent({ title, city, venue, startsAt }) {
   return request('/api/events', { method: 'POST', body: { title, city, venue, startsAt } });
+}
+
+export function uploadEventImage(eventId, image) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/image`, { method: 'POST', body: image });
 }
 
 export function addTier(eventId, { name, priceCents, capacity }) {

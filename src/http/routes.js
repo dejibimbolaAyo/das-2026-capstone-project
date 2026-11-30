@@ -5,6 +5,8 @@
 // and each route says which roles may use it.
 
 import { createGuards } from './guards.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
+import { DomainError } from '../domain/errors.js';
 import { openApiDocument } from './openapi.js';
 
 // Query strings are always text. Turn the number and flag fields into real
@@ -24,14 +26,24 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, authService, authSecret, now }) {
+export function registerApiRoutes(router, { eventService, bookingService, authService, checkinService, waitlistService, authSecret, now }) {
   const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
+  const loginLimiter = createRateLimiter({ limit: 10, windowMs: 60_000 });
+  const checkinLimiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
+  const enforceRateLimit = (limiter, request) => {
+    if (!limiter.allow(request.socket?.remoteAddress ?? 'unknown')) {
+      throw new DomainError('RATE_LIMITED', 'Too many attempts. Try again later.');
+    }
+  };
 
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
 
   // --- Accounts: anyone can reach these two ---
   router.post('/api/auth/signup', async ({ body }) => ({ status: 201, body: await authService.signup(body) }));
-  router.post('/api/auth/login', async ({ body }) => ({ status: 200, body: await authService.login(body) }));
+  router.post('/api/auth/login', async ({ request, body }) => {
+    enforceRateLimit(loginLimiter, request);
+    return { status: 200, body: await authService.login(body) };
+  });
   router.get('/api/auth/me', async ({ request }) => ({
     status: 200,
     body: await authService.me(requireUser(request).id),
@@ -41,6 +53,11 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
   router.post('/api/events', async ({ request, body }) => ({
     status: 201,
     body: await eventService.createEvent(requireRole(request, 'organizer').id, body),
+  }));
+
+  router.post('/api/events/:id/image', async ({ request, params, body }) => ({
+    status: 200,
+    body: await eventService.setEventImage(requireRole(request, 'organizer').id, params.id, body),
   }));
 
   router.get('/api/events', async ({ query }) => ({
@@ -102,6 +119,32 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
     status: 200,
     body: await bookingService.cancel(requireRole(request, 'attendee').id, params.reference),
   }));
+
+  router.get('/api/bookings/:reference/refund-preview', async ({ request, params }) => ({
+    status: 200,
+    body: await bookingService.refundPreview(requireRole(request, 'attendee').id, params.reference),
+  }));
+
+  router.post('/api/waitlist/:tierId', async ({ request, params }) => ({
+    status: 201,
+    body: await waitlistService.join(requireRole(request, 'attendee').id, params.tierId),
+  }));
+
+  router.get('/api/waitlist', async ({ request }) => ({
+    status: 200,
+    body: { entries: await waitlistService.listMine(requireRole(request, 'attendee').id) },
+  }));
+
+  router.post('/api/waitlist/offers/:entryId/accept', async ({ request, params }) => ({
+    status: 200,
+    body: await waitlistService.accept(requireRole(request, 'attendee').id, params.entryId),
+  }));
+
+  router.post('/api/checkin', async ({ request, body }) => {
+    enforceRateLimit(checkinLimiter, request);
+    requireRole(request, 'staff');
+    return { status: 200, body: await checkinService.checkIn(body) };
+  });
 
   return router;
 }

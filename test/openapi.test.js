@@ -30,6 +30,7 @@ describe('OpenAPI document', () => {
       'POST /api/events',
       'GET /api/events',
       'GET /api/events/{id}',
+      'POST /api/events/{id}/image',
       'POST /api/events/{id}/tiers',
       'POST /api/events/{id}/publish',
       'POST /api/events/{id}/unpublish',
@@ -37,6 +38,7 @@ describe('OpenAPI document', () => {
       'GET /api/bookings/{reference}',
       'POST /api/bookings/{reference}/pay',
       'POST /api/bookings/{reference}/cancel',
+      'POST /api/checkin',
     ];
     assert.deepEqual(operations.map(({ method, path }) => `${method} ${path}`).sort(), expected.sort());
   });
