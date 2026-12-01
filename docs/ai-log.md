@@ -13,14 +13,14 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** Implement the Build 2 requirements for event search, filtering, sorting, publishing and unpublishing, with automated tests covering the acceptance criteria.
+- **What came back:** Event search and filtering by text, city, date and price; merge-sort ordering; publishing and unpublishing logic; and domain and API tests.
+- **What was wrong (or "nothing"):** The initial date validation relied on JavaScript's Date parser, which can normalize impossible dates such as 2026-02-30 instead of rejecting them. I added explicit calendar-date validation and tests for impossible dates and invalid prices.
 
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+### Prompt 2: Review and correct Build 2 edge cases
+- **What I asked:** Review the Build 2 implementation against its acceptance criteria, especially same-day date sorting, unpublishing, invalid dates and ensuring search operations do not mutate the original event list.
+- **What came back:** Updated date sorting to use title order for events on the same calendar day, unpublishing support, and additional regression tests.
+- **What was wrong (or "nothing"):** The initial date sort compared full timestamps, which could put two events on the same day in time order rather than title order as required. I corrected the comparator and updated the API and domain tests. I also added a test confirming filtering does not mutate the original summaries.
 
 ## Build 3
 

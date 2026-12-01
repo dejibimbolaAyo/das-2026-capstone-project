@@ -5,6 +5,8 @@ import {
   createEvent,
   addTier,
   publishEvent,
+  unpublishEvent,
+  listEventSummaries,
   bookTickets,
   cancelBooking,
   joinWaitlist,
@@ -45,6 +47,22 @@ describe('inventory', () => {
       throwsCode(() => addTier(store, event.id, { name: 'x', priceCents: 100, capacity: 0 }), 'VALIDATION');
     });
 
+    it('publishes an event and makes it visible in the public list', () => {
+      publishEvent(store, event.id);
+
+      assert.equal(event.status, 'published');
+      assert.ok(listEventSummaries(store).some((e) => e.id === event.id));
+    });
+
+    it('unpublishes an event and hides it from the public list', () => {
+      publishEvent(store, event.id);
+
+      unpublishEvent(store, event.id);
+
+      assert.equal(event.status, 'draft');
+      assert.ok(!listEventSummaries(store).some((e) => e.id === event.id));
+    });
+
     it('cannot publish an event with no tiers', () => {
       const empty = createEvent(store, {
         title: 'Empty',
@@ -54,7 +72,9 @@ describe('inventory', () => {
       });
 
       throwsCode(() => publishEvent(store, empty.id), 'INVALID_STATE');
-      assert.equal(publishEvent(store, event.id).status, 'published');
+
+      assert.equal(empty.status, 'draft');
+      assert.ok(!listEventSummaries(store).some((e) => e.id === empty.id));
     });
 
     it('rejects missing or blank organizer IDs', () => {

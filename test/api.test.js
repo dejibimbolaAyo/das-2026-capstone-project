@@ -226,11 +226,11 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         ]);
       });
 
-      it('sorts by date, with same-time events in title order', async () => {
+      it('sorts by date, with same-day events in title order', async () => {
         assert.deepEqual(titles(await call('GET', '/api/events?sort=date')), [
+          'Abuja Jazz Night',
           'Lagos Art Fair',
           'Lagos Tech Meetup',
-          'Abuja Jazz Night',
         ]);
       });
 
@@ -248,12 +248,22 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
 
       it('pages through the results without repeating or skipping any', async () => {
         const first = await call('GET', '/api/events?sort=date&limit=2');
-        assert.deepEqual(titles(first), ['Lagos Art Fair', 'Lagos Tech Meetup']);
+
+        assert.deepEqual(titles(first), [
+          'Abuja Jazz Night',
+          'Lagos Art Fair',
+        ]);
         assert.equal(first.body.total, 3);
+
         const second = await call('GET', '/api/events?sort=date&limit=2&offset=2');
-        assert.deepEqual(titles(second), ['Abuja Jazz Night']);
+
+        assert.deepEqual(titles(second), ['Lagos Tech Meetup']);
         assert.equal(second.body.total, 3);
-        assert.deepEqual(titles(await call('GET', '/api/events?sort=date&limit=2&offset=10')), []);
+
+        assert.deepEqual(
+          titles(await call('GET', '/api/events?sort=date&limit=2&offset=10')),
+          [],
+        );
       });
 
       it('caps the page size at 100', async () => {
