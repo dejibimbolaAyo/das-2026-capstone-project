@@ -47,7 +47,7 @@ function getEvent(store, eventId) {
 export function createEvent(store, { title, city, venue = '', startsAt, organizerId }) {
   const event = {
     id: newId(),
-    organizerId,
+    organizerId: requireText(organizerId, 'Organizer id'),
     title: requireText(title, 'Title'),
     city: requireText(city, 'City'),
     venue: String(venue).trim(),
@@ -95,6 +95,7 @@ export function listEventSummaries(store, { publishedOnly = true } = {}) {
 
 export function bookTickets(store, tierId, userId, quantity) {
   const tier = getTier(store, tierId);
+  requireText(userId, 'User id');
   requireQuantity(quantity);
   assertSeatsAvailable(tier, quantity);
 
@@ -130,13 +131,18 @@ export function cancelBooking(store, reference) {
   if (!HOLDS_SEATS.has(booking.status)) {
     throw new DomainError('INVALID_STATE', `A ${booking.status} booking cannot be cancelled`);
   }
-  getTier(store, booking.tierId).sold -= booking.quantity;
+  const tier = getTier(store, booking.tierId);
+  if (tier.sold < booking.quantity) {
+    throw new DomainError('INVALID_STATE', 'Booking quantity exceeds sold inventory');
+  }
+  tier.sold -= booking.quantity;
   booking.status = 'cancelled';
   return booking;
 }
 
 export function joinWaitlist(store, tierId, userId, quantity) {
   const tier = getTier(store, tierId);
+  requireText(userId, 'User id');
   requireQuantity(quantity);
   if (seatsLeft(tier) >= quantity) {
     throw new DomainError('NOT_SOLD_OUT', 'Seats are available, so book them instead');

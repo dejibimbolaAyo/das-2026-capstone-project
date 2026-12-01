@@ -3,6 +3,13 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 1
+
+### Prompt 1: Implement and verify the domain core
+- **What I asked:** Work only on Build 1, inspect the repository and Build 1 documentation, implement or preserve event/tier, booking, inventory, FIFO waitlist, and reference lookup behavior, then run the demo and benchmark.
+- **What came back:** The repository already contained a complete Build 1 implementation in `src/domain/inventory.js`, `ids.js`, `errors.js`, `validation.js`, and `waitlistQueue.js`, plus demo and benchmark scripts. I preserved those implementations and tightened edge cases: available seats are clamped to zero, organizer/user IDs are validated, cancellation verifies the tier has enough sold inventory to release, and `ids.js` exposes a `newReference()` alias for the documented API.
+- **What was wrong (or "nothing"):** Nothing was missing from the acceptance flow, but `seatsLeft()` could return a negative number if inventory state was corrupted. I reviewed that cancellation could not otherwise create negative inventory, and added an invariant check for cancellation. I also made the demo explicitly print sold-out state. No Build 2-9 features were added.
+
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)

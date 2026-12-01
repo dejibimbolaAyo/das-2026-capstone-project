@@ -17,3 +17,7 @@ export function referenceCode(length = 8) {
   }
   return code;
 }
+
+export function newReference(length = 8) {
+  return referenceCode(length);
+}

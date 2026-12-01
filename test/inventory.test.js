@@ -46,7 +46,7 @@ describe('inventory', () => {
     });
 
     it('cannot publish an event with no tiers', () => {
-      const empty = createEvent(store, { title: 'Empty', city: 'Abuja', startsAt: '2026-12-06' });
+      const empty = createEvent(store, { title: 'Empty', city: 'Abuja', startsAt: '2026-12-06', organizerId: 'org-1' });
       throwsCode(() => publishEvent(store, empty.id), 'INVALID_STATE');
       assert.equal(publishEvent(store, event.id).status, 'published');
     });
@@ -58,6 +58,10 @@ describe('inventory', () => {
       assert.equal(booking.amountCents, 5000);
       assert.equal(booking.status, 'pending');
       assert.equal(seatsLeft(tier), 1);
+    });
+
+    it('rejects missing user ids', () => {
+      throwsCode(() => bookTickets(store, tier.id, ' ', 1), 'VALIDATION');
     });
 
     it('rejects a booking bigger than the seats left, and changes nothing', () => {

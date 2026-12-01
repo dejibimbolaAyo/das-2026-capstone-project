@@ -35,7 +35,7 @@ export function requireQuantity(quantity) {
 }
 
 export function seatsLeft(tier) {
-  return tier.capacity - tier.sold;
+  return Math.max(0, tier.capacity - tier.sold);
 }
 
 // The SOLD_OUT error, with a message that says how many seats are left.

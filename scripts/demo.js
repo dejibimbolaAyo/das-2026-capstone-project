@@ -41,7 +41,7 @@ function attempt(label, action) {
 const ada = attempt('Ada books 2 tickets', () => bookTickets(store, tier.id, 'ada', 2));
 attempt('Bayo books 2 tickets (only 1 left)', () => bookTickets(store, tier.id, 'bayo', 2));
 attempt('Bayo books 1 ticket', () => bookTickets(store, tier.id, 'bayo', 1));
-console.log(`\nSeats left: ${seatsLeft(tier)}\n`);
+console.log(`\nSeats left: ${seatsLeft(tier)}${seatsLeft(tier) === 0 ? ' - event tier sold out' : ''}\n`);
 
 attempt('Chidi joins the waitlist for 2 seats', () => joinWaitlist(store, tier.id, 'chidi', 2));
 attempt('Dayo joins the waitlist for 1 seat', () => joinWaitlist(store, tier.id, 'dayo', 1));
