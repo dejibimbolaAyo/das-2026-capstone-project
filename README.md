@@ -168,7 +168,7 @@ For a walkthrough in the terminal, follow [docs/api-examples.md](docs/api-exampl
 
 ## Build 9: signed tickets and staff check-in
 
-The API requires a stable `TICKET_SECRET` of at least 32 characters to issue QR codes. Copy `.env.example` values into your shell or local environment manager; never commit real secrets. `AUTH_SECRET` is a separate key for login sessions.
+The API requires a stable `TICKET_SECRET` of at least 32 characters to issue QR codes. Copy `.env.example` to `.env` and replace both placeholders with separate, randomly generated secrets; `npm start` loads `.env` automatically. Never commit real secrets. `AUTH_SECRET` is a separate key for login sessions.
 
 The React attendee page (`event-ui`, `/tickets`) displays a QR code for each paid booking. Staff sign in with the staff role and check tickets in from `/staff` by entering the event ID and pasting/scanning the QR value. The API validates the signature and event, then uses a conditional SQLite update so simultaneous scans admit only one request.
 
