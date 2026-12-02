@@ -95,6 +95,7 @@ export function listEventSummaries(store, { publishedOnly = true } = {}) {
 
 export function bookTickets(store, tierId, userId, quantity) {
   const tier = getTier(store, tierId);
+  requireText(userId, 'userId'); //Added this line
   requireQuantity(quantity);
   assertSeatsAvailable(tier, quantity);
 
@@ -121,7 +122,7 @@ export function bookTickets(store, tierId, userId, quantity) {
 }
 
 export function findBookingByReference(store, reference) {
-  return store.bookingsByReference.get(reference);
+  return store.bookingsByReference.get(String(reference).trim().toUpperCase());// Added this line
 }
 
 export function cancelBooking(store, reference) {
