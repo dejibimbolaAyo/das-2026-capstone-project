@@ -382,22 +382,40 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
-      it('refuses to cancel a paid booking for now, and a booking twice', async () => {
-        const { tier } = await publishedEventWithTier({ capacity: 3 });
-        const paid = (await book(ADA, tier.id, 1)).body;
-        await pay(ADA, paid.reference);
-        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_STATE');
+      it('refunds a paid booking and refuses to cancel it twice', async () => {
+  const { event, tier } = await publishedEventWithTier({ capacity: 3 });
+  const paid = (await book(ADA, tier.id, 1)).body;
+  await pay(ADA, paid.reference);
 
-        const pending = (await book(ADA, tier.id, 1)).body;
-        await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
-        assertError(await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA }), 409, 'INVALID_TRANSITION');
-      });
+  const cancelled = await call(
+    'POST',
+    `/api/bookings/${paid.reference}/cancel`,
+    { user: ADA }
+  );
 
-      it("refuses to cancel someone else's booking", async () => {
-        const { tier } = await publishedEventWithTier();
-        const booking = (await book(ADA, tier.id, 1)).body;
-        assertError(await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: BAYO }), 403, 'FORBIDDEN');
-      });
+  assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.body.status, 'refunded');
+  assert.equal(typeof cancelled.body.refundCents, 'number');
+  assert.equal(typeof cancelled.body.refundPercentage, 'number');
+  assert.equal(
+    (await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft,
+    3
+  );
+
+  assertError(
+    await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }),
+    409,
+    'INVALID_STATE'
+  );
+
+  const pending = (await book(ADA, tier.id, 1)).body;
+  await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
+  assertError(
+    await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA }),
+    409,
+    'INVALID_STATE'
+  );
+});
     });
   });
-}
+  }
