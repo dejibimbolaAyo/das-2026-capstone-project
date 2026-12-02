@@ -2,12 +2,19 @@
 
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
+## Build 1 — Benchmark review
+- **What I asked:** What happens to lookup times when I double the number of bookings?
+- **What came back:** `Array.find` grows with the number of bookings (O(n)); `Map.get` stays roughly flat on average (O(1)).
+- **What was wrong or what I changed:** The results matched the explanation. I made 0 project code changes.
+
 
 ## Build 2
-
-### Prompt 1: Build 2 prompt (docs/build-2.md)
 - **What I asked:**
 - **What came back:**
+
+### Prompt 1: Build 2 prompt (docs/build-2.md)
+- **What I asked:** 
+- **What came back:** 
 - **What was wrong (or "nothing"):**
 
 ### Prompt 2:
@@ -44,3 +51,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+## Build 1 — Benchmark review
+
+- **Asked:** What happens to `Array.find` and `Map.get` lookup times when the number of bookings doubles?
+- **AI returned:** `Array.find` usually grows with the number of bookings (O(n)); `Map.get` stays roughly flat on average (O(1)).
+- **My review:** I ran the benchmark at 100,000, 200,000, 400,000 and 800,000 bookings. The results followed that pattern, with small timing differences between runs. I made no code changes.
