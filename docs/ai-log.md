@@ -8,7 +8,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ### Prompt 1: Build 1 task (docs/build-1.md)
 - **What I asked:** Help completing the Build 1 task: run the demo and benchmark, read the domain code, and prepare the branch, AI log and pull request. The domain code was already in the repo, so I did not use an AI tool to generate it.
 - **What came back:** A step-by-step plan, plus a review of the repo's code. I ran the benchmark myself: doubling bookings from 100,000 to 200,000 took `Array.find` from 664 ms to 1,239 ms (O(n)), while `Map.get` stayed at about 1 ms (O(1)).
-- **What was wrong (or "nothing"):** `userId` was never validated, reference lookup was case-sensitive, and `ids.js` exports `referenceCode()` where the prompt asks for `newReference()`. I fixed the first two and `npm test` still passes. The name mismatch is left as it is.
+- **What was wrong (or "nothing"):** `userId` was never validated, reference lookup was case-sensitive, and `ids.js` exports `referenceCode()` where the prompt asks for `newReference()`.
+- **What I changed:** Added a `requireText` check on `userId` in `bookTickets`, and made `findBookingByReference` trim and uppercase the code. `npm test` still passes. Left the `referenceCode()` name as it is.
 
 ## Build 2
 
