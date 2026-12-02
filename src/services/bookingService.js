@@ -122,27 +122,38 @@ export function createBookingService({ repository, paymentGateway, now = () => n
         paidAt: now().toISOString(),
       };
 
-      return toPublicBooking(await repository.updateBooking(paid));
-    },
+      const updated = await repository.updateBooking(paid, 'pending');
 
-    async cancel(actorId, reference) {
+if (!updated) {
+  throw new DomainError('INVALID_STATE', 'This booking is no longer pending');
+}
+
+return toPublicBooking(updated);
+},
+async cancel(actorId, reference) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
 
       if (booking.status === 'pending') {
-        assertTransition('pending', 'cancelled');
+  assertTransition('pending', 'cancelled');
 
-        await repository.releaseSeats(booking.tierId, booking.quantity);
+  const cancelled = {
+  ...booking,
+  status: 'cancelled',
+  cancelledAt: now().toISOString(),
+};
 
-        const cancelled = {
-          ...booking,
-          status: 'cancelled',
-          cancelledAt: now().toISOString(),
-        };
+const updated = await repository.updateBooking(cancelled, 'pending');
 
-        return toPublicBooking(await repository.updateBooking(cancelled));
-      }
+if (!updated) {
+  throw new DomainError('INVALID_STATE', 'This booking is no longer pending');
+}
 
-      if (booking.status !== 'paid') {
+await repository.releaseSeats(booking.tierId, booking.quantity);
+
+return toPublicBooking(updated);
+}
+
+if (booking.status !== 'paid') {
         throw new DomainError('INVALID_STATE', 'This booking cannot be cancelled');
       }
 
@@ -167,15 +178,19 @@ export function createBookingService({ repository, paymentGateway, now = () => n
 
       assertTransition('paid', 'refunded');
 
-      await repository.releaseSeats(booking.tierId, booking.quantity);
-
       const refunded = {
-        ...booking,
-        status: 'refunded',
-        cancelledAt: now().toISOString(),
-      };
+  ...booking,
+  status: 'refunded',
+  cancelledAt: now().toISOString(),
+};
 
-      const updated = await repository.updateBooking(refunded);
+const updated = await repository.updateBooking(refunded, 'paid');
+
+if (!updated) {
+  throw new DomainError('INVALID_STATE', 'This booking has already been cancelled or refunded');
+}
+
+await repository.releaseSeats(booking.tierId, booking.quantity);
 
       return {
         ...toPublicBooking(updated),

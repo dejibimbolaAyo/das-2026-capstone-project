@@ -89,10 +89,18 @@ export function createMemoryRepository() {
       // Newest first, the same order as sqlite.js.
       return [...bookings.values()].filter((booking) => booking.userId === userId).reverse().map(copy);
     },
-    async updateBooking(booking) {
-      bookings.set(booking.reference, copy(booking));
-      return copy(booking);
-    },
+    async updateBooking(booking, expectedStatus) {
+  const existing = bookings.get(booking.reference);
+
+  if (!existing) return null;
+
+  if (expectedStatus && existing.status !== expectedStatus) {
+    return null;
+  }
+
+  bookings.set(booking.reference, copy(booking));
+  return copy(booking);
+},
 
     close() {},
   };
