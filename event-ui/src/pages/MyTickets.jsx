@@ -1,18 +1,27 @@
-import { Link as RouterLink } from 'react-router-dom';
+import { useState } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { Alert, Button, Chip, Paper, Stack, Typography } from '@mui/material';
+import CancelDialog from '../components/CancelDialog.jsx';
+import WaitlistOffers from '../components/WaitlistOffers.jsx';
 import { useMyBookings } from '../hooks/useMyBookings.js';
+import { useMyWaitlist } from '../hooks/useMyWaitlist.js';
 import { formatDate, formatMoney } from '../lib/format.js';
 
 const STATUS_COLOR = { paid: 'success', checked_in: 'success', pending: 'warning', cancelled: 'default', refunded: 'default' };
 
 export default function MyTickets() {
-  const { bookings, status, error } = useMyBookings();
+  const { bookings, status, error, reload } = useMyBookings();
+  const waitlist = useMyWaitlist();
+  const navigate = useNavigate();
+  const [cancelling, setCancelling] = useState(null);
 
   return (
     <Stack spacing={3}>
       <Typography variant="h4" component="h1">
         My tickets
       </Typography>
+
+      <WaitlistOffers entries={waitlist.entries} onChanged={() => { waitlist.reload(); reload(); }} />
 
       {status === 'loading' && <Typography role="status">Loading your tickets…</Typography>}
       {status === 'error' && <Alert severity="error">Could not load your tickets. {error}</Alert>}
@@ -46,9 +55,37 @@ export default function MyTickets() {
                 </div>
                 <Chip label={b.status} color={STATUS_COLOR[b.status] ?? 'default'} size="small" />
               </Stack>
+              {b.refundCents > 0 && (
+                <Typography variant="body2" sx={{ mt: 1 }}>
+                  Refunded {formatMoney(b.refundCents)}
+                </Typography>
+              )}
+              {(b.status === 'pending' || b.status === 'paid') && (
+                <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                  {b.status === 'pending' && (
+                    <Button variant="contained" size="small" onClick={() => navigate(`/events/${b.eventId}`, { state: { booking: b } })}>
+                      Pay now
+                    </Button>
+                  )}
+                  <Button color="error" size="small" onClick={() => setCancelling(b)}>
+                    Cancel
+                  </Button>
+                </Stack>
+              )}
             </Paper>
           ))}
         </Stack>
+      )}
+      {cancelling && (
+        <CancelDialog
+          booking={cancelling}
+          onClose={() => setCancelling(null)}
+          onCancelled={() => {
+            setCancelling(null);
+            reload();
+            waitlist.reload();
+          }}
+        />
       )}
     </Stack>
   );
