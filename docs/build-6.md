@@ -77,3 +77,27 @@ that you were unsure about.
 The Definition of done in [user-stories.md](user-stories.md) applies to every story in this build.
 
 [All milestones](milestones.md) · [Build 5](build-5.md) · [Build 7](build-7.md)
+
+## Implementation record
+
+**Implemented stack:** React, Vite and Tailwind CSS.
+
+**Deviation from the original brief:** The original course instructions specify plain HTML, CSS and JavaScript ES modules without a framework or build step. The team explicitly approved React and Tailwind for this implementation. This is a deliberate technology deviation, not compliance with the original no-framework requirement. The existing `public/` frontend has been retained.
+
+### Implemented features
+- Event browsing, search, city and maximum-price filtering, and sorting.
+- Event detail pages and ticket quantity selection.
+- Sold-out event and ticket-tier states.
+- Mock booking creation and checkout.
+- Booking-hold countdown.
+- Successful and declined mock payments, including retry after decline.
+- Production serving of the React application through the Node HTTP server.
+- Direct navigation to React event routes, with missing assets and unknown API routes returning 404.
+
+### Verification
+- `npm test`: 233 passed, 0 failed.
+- `npm run build --prefix event-ui`: successful.
+- Production homepage and direct event routes manually verified.
+- Booking, countdown, sold-out state, declined payment and successful retry manually verified.
+
+**Known limitation:** The production build reports a non-fatal warning about a JavaScript bundle exceeding 500 kB after minification. Bundle optimisation remains outstanding.

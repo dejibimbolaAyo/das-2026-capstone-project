@@ -1,4 +1,4 @@
-import * as api from '../api.js';
+﻿import * as api from '../api.js';
 import { el, clear, formatMoney, formatDate, formatCountdown } from '../ui.js';
 
 const page = document.querySelector('#page');
@@ -24,7 +24,7 @@ async function showEvent(notice) {
     showError(error.code === 'NOT_FOUND' ? 'We could not find that event.' : `Could not load the event: ${error.message}`);
     return;
   }
-  document.title = `${event.title} | Event Ticketing`;
+  document.title = `${event.title} | Group 71 Event Ticketing`;
   clear(page);
   page.append(
     el('h1', { text: event.title }),

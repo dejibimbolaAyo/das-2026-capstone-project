@@ -51,3 +51,20 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+
+## Build 6
+
+### Prompt 1: Implement the attendee frontend
+- **What I asked:** Build the event browsing, filtering, event detail, ticket booking and mock payment experience using the approved React, Vite and Tailwind stack.
+- **What came back:** A React frontend connected to the existing mock API, with sold-out states, checkout countdown and declined-payment retry.
+- **What was wrong (or "nothing"):** The original course brief required plain HTML, CSS and JavaScript without a framework. React and Tailwind were used following the team's explicit decision. This deviation is documented in `docs/build-6.md`. The mock API remains the data boundary; payments are simulated.
+
+### Prompt 2: Integrate the React production build
+- **What I asked:** Serve the built React application through the Node HTTP server, support direct event routes and preserve 404 responses for missing assets and unknown API routes.
+- **What came back:** SPA fallback support in `src/http/app.js`, production build configuration in `src/server.js`, and HTTP tests for these behaviours.
+- **What was wrong (or "nothing"):** An initial test expected the title "Event Ticketing", but the actual document title was "Event Tickets". The assertion was corrected. The first server start also encountered `EADDRINUSE` because port 3000 was already occupied. This was a port conflict, not an application failure.
+
+### Verification
+- `npm test`: 233 passed, 0 failed.
+- Production build completed successfully, with a non-fatal bundle-size warning.
+- Production browser checks confirmed the homepage, event routes and booking/payment flow worked.
