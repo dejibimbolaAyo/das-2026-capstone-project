@@ -20,11 +20,36 @@ export function summarizeEvent(event, tiers) {
 }
 
 function parseDate(value, field, { endOfDay = false } = {}) {
+  const datePart = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(String(value));
+
+  // Reject impossible calendar dates, even when JavaScript would normalize them.
+  if (datePart) {
+    const year = Number(datePart[1]);
+    const month = Number(datePart[2]);
+    const day = Number(datePart[3]);
+
+    const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysInMonth = [
+      31, isLeapYear ? 29 : 28, 31, 30, 31, 30,
+      31, 31, 30, 31, 30, 31,
+    ];
+
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) {
+      throw new DomainError('VALIDATION', `${field} must be a valid date`);
+    }
+  }
+
   const time = new Date(value).getTime();
-  if (Number.isNaN(time)) throw new DomainError('VALIDATION', `${field} must be a valid date`);
-  // "2026-12-05" as an upper bound should include the whole of the 5th.
+
+  if (Number.isNaN(time)) {
+    throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  }
+
   const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(String(value));
-  return endOfDay && isDateOnly ? time + 24 * 60 * 60 * 1000 - 1 : time;
+
+  return endOfDay && isDateOnly
+    ? time + 24 * 60 * 60 * 1000 - 1
+    : time;
 }
 
 export function filterEvents(summaries, { q, city, from, to, maxPriceCents, onlyAvailable } = {}) {
@@ -61,7 +86,8 @@ const byTitleThenId = (a, b) =>
 
 const SORTERS = {
   // ISO date strings sort correctly as plain text.
-  date: (a, b) => compareText(a.startsAt, b.startsAt) || byTitleThenId(a, b),
+  date: (a, b) => compareText(a.startsAt.slice(0, 10), b.startsAt.slice(0, 10)) ||
+    byTitleThenId(a, b),
   // Events with no tiers have no price: put them last.
   price: (a, b) => {
     const priceA = a.minPriceCents ?? Infinity;
