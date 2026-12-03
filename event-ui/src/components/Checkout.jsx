@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -13,27 +14,29 @@ import {
   Typography,
 } from '@mui/material';
 import { pay } from '../api/api.js';
-import { useCountdown } from '../hooks/useCountdown.js';
-import { formatCountdown, formatMoney } from '../lib/format.js';
+import { formatMoney } from '../lib/format.js';
 
-export default function Checkout({ booking, event, onRestart }) {
+export default function Checkout({ booking, event }) {
   const [token, setToken] = useState('tok_success');
   const [paid, setPaid] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const seconds = useCountdown(booking.holdUntil);
-  const expired = seconds === 0;
+
   const tier = event.tiers.find((t) => t.id === booking.tierId);
 
   async function handlePay(e) {
     e.preventDefault();
     setBusy(true);
     setError('');
+
     try {
       setPaid(await pay(booking.reference, token));
     } catch (err) {
-      // A declined card keeps the booking pending, so the user can try again.
-      setError(err.status === 402 ? 'Card declined. Choose another card or try again.' : err.message);
+      setError(
+        err.status === 402
+          ? 'Card declined. Choose another card or try again.'
+          : err.message,
+      );
       setBusy(false);
     }
   }
@@ -44,9 +47,12 @@ export default function Checkout({ booking, event, onRestart }) {
         <Alert severity="success">
           Booking confirmed. Your reference is <strong>{paid.reference}</strong>.
         </Alert>
+
         <Typography>
-          {paid.quantity} × {tier.name} for {event.title}. Paid {formatMoney(paid.amountCents)}.
+          {paid.quantity} × {tier.name} for {event.title}. Paid{' '}
+          {formatMoney(paid.amountCents)}.
         </Typography>
+
         <Stack direction="row" spacing={2}>
           <Button component={RouterLink} to="/tickets" variant="contained">
             My tickets
@@ -60,33 +66,49 @@ export default function Checkout({ booking, event, onRestart }) {
   }
 
   return (
-    <Paper variant="outlined" component="form" onSubmit={handlePay} sx={{ p: 3, maxWidth: 560 }}>
+    <Paper
+      variant="outlined"
+      component="form"
+      onSubmit={handlePay}
+      sx={{ p: 3, maxWidth: 560 }}
+    >
       <Stack spacing={3}>
         <Typography variant="h6" component="h2">
           Checkout · {booking.quantity} × {tier.name}
         </Typography>
 
-        {expired ? (
-          <Alert severity="warning" action={<Button color="inherit" onClick={onRestart}>Start again</Button>}>
-            Your hold has ended.
-          </Alert>
-        ) : (
-          <Typography role="timer" color="text.secondary">
-            Seats held for {formatCountdown(seconds)}
-          </Typography>
-        )}
+        <Typography color="text.secondary">
+          Your booking is pending payment.
+        </Typography>
 
         <FormControl>
           <FormLabel id="card-label">Test card</FormLabel>
-          <RadioGroup aria-labelledby="card-label" value={token} onChange={(e) => setToken(e.target.value)}>
-            <FormControlLabel value="tok_success" control={<Radio />} label="Card that succeeds" />
-            <FormControlLabel value="tok_declined" control={<Radio />} label="Card that is declined" />
+          <RadioGroup
+            aria-labelledby="card-label"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+          >
+            <FormControlLabel
+              value="tok_success"
+              control={<Radio />}
+              label="Card that succeeds"
+            />
+            <FormControlLabel
+              value="tok_declined"
+              control={<Radio />}
+              label="Card that is declined"
+            />
           </RadioGroup>
         </FormControl>
 
         {error && <Alert severity="error">{error}</Alert>}
 
-        <Button type="submit" variant="contained" size="large" disabled={busy || expired}>
+        <Button
+          type="submit"
+          variant="contained"
+          size="large"
+          disabled={busy}
+        >
           {busy ? 'Paying…' : `Pay ${formatMoney(booking.amountCents)}`}
         </Button>
       </Stack>
