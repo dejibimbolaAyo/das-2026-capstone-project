@@ -2,7 +2,12 @@
 
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
+## Build 1
 
+### Prompt 1: Build 1 verification and review
+- **What I asked:** Help me verify the existing Build 1 implementation against the demo and benchmark requirements in docs/build-1.md.
+- **What came back:** The demo successfully showed an event selling out, a refused booking, two waitlist entries, cancellation, booking lookup by reference, and Chidi being identified as next in line. The benchmark compared Array.find() and Map.get() at 100,000 and 200,000 bookings.
+- **What was wrong (or "nothing"):** No functional failure was observed in these checks. Benchmark timings varied between runs. Map.get() provides average O(1) lookup, not a guaranteed constant time in every circumstance.
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
