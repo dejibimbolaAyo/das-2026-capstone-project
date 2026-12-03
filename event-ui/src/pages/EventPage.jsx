@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import Checkout from '../components/Checkout.jsx';
 import TicketForm from '../components/TicketForm.jsx';
+import WaitlistJoin from '../components/WaitlistJoin.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useEvent } from '../hooks/useEvent.js';
 import { formatDate } from '../lib/format.js';
@@ -11,7 +12,9 @@ export default function EventPage() {
   const { id } = useParams();
   const { event, status } = useEvent(id);
   const { user } = useAuth();
-  const [booking, setBooking] = useState(null);
+  const location = useLocation();
+  // "Pay now" on My tickets, or accepting a waitlist offer, arrives with a booking.
+  const [booking, setBooking] = useState(location.state?.booking ?? null);
 
   if (status === 'loading') return <Typography role="status">Loading event…</Typography>;
   if (status === 'notfound') return <Alert severity="warning">That event does not exist.</Alert>;
@@ -43,7 +46,10 @@ export default function EventPage() {
       ) : booking ? (
         <Checkout booking={booking} event={event} onRestart={() => setBooking(null)} />
       ) : (
-        <TicketForm event={event} onBooked={setBooking} />
+        <>
+          <TicketForm event={event} onBooked={setBooking} />
+          <WaitlistJoin event={event} />
+        </>
       )}
     </Stack>
   );

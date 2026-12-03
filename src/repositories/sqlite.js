@@ -58,6 +58,20 @@ const toBooking = (row) =>
     createdAt: row.created_at,
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
+    refundCents: row.refund_cents,
+  });
+
+const toEntry = (row) =>
+  row &&
+  withoutNulls({
+    id: row.id,
+    tierId: row.tier_id,
+    userId: row.user_id,
+    quantity: row.quantity,
+    status: row.status,
+    createdAt: row.created_at,
+    offeredAt: row.offered_at,
+    offerExpiresAt: row.offer_expires_at,
   });
 
 export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
@@ -110,6 +124,37 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     updateBooking: db.prepare(
       `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?
        WHERE reference = ?`,
+    ),
+    // Compare-and-set: the row changes only if it is STILL in the status we
+    // expect. Of two requests that race, exactly one sees changes === 1.
+    transitionBooking: db.prepare(
+      `UPDATE bookings SET status = ?, cancelled_at = ?, refund_cents = ?
+       WHERE reference = ? AND status = ?`,
+    ),
+    listPendingBookingsBefore: db.prepare(
+      "SELECT * FROM bookings WHERE status = 'pending' AND created_at <= ? ORDER BY created_at, rowid",
+    ),
+
+    insertEntry: db.prepare(
+      `INSERT INTO waitlist_entries (id, tier_id, user_id, quantity, status, created_at, offered_at, offer_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    findEntry: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
+    findActiveEntry: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE tier_id = ? AND user_id = ? AND status IN ('waiting', 'offered')",
+    ),
+    listWaitingForTier: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE tier_id = ? AND status = 'waiting' ORDER BY created_at, rowid",
+    ),
+    listEntriesForUser: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE user_id = ? AND status IN ('waiting', 'offered') ORDER BY created_at, rowid",
+    ),
+    listOffersExpiredBefore: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE status = 'offered' AND offer_expires_at <= ? ORDER BY offer_expires_at, rowid",
+    ),
+    transitionEntry: db.prepare(
+      `UPDATE waitlist_entries SET status = ?, offered_at = ?, offer_expires_at = ?
+       WHERE id = ? AND status = ?`,
     ),
   };
 
@@ -213,6 +258,47 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.reference,
       );
       return findBooking(booking.reference);
+    },
+
+    // true if THIS call moved the booking from `from` to `status`.
+    async transitionBooking(reference, from, { status, cancelledAt = null, refundCents = null }) {
+      return sql.transitionBooking.run(status, cancelledAt, refundCents, reference, from).changes === 1;
+    },
+    async listPendingBookingsBefore(isoTime) {
+      return sql.listPendingBookingsBefore.all(isoTime).map(toBooking);
+    },
+
+    async insertWaitlistEntry(entry) {
+      sql.ensureUser.run(entry.userId);
+      sql.insertEntry.run(
+        entry.id,
+        entry.tierId,
+        entry.userId,
+        entry.quantity,
+        entry.status,
+        entry.createdAt,
+        entry.offeredAt ?? null,
+        entry.offerExpiresAt ?? null,
+      );
+      return toEntry(sql.findEntry.get(entry.id));
+    },
+    async findWaitlistEntry(id) {
+      return toEntry(sql.findEntry.get(id));
+    },
+    async findActiveWaitlistEntry(tierId, userId) {
+      return toEntry(sql.findActiveEntry.get(tierId, userId));
+    },
+    async listWaitingForTier(tierId) {
+      return sql.listWaitingForTier.all(tierId).map(toEntry);
+    },
+    async listWaitlistForUser(userId) {
+      return sql.listEntriesForUser.all(userId).map(toEntry);
+    },
+    async listOffersExpiredBefore(isoTime) {
+      return sql.listOffersExpiredBefore.all(isoTime).map(toEntry);
+    },
+    async transitionWaitlistEntry(id, from, { status, offeredAt = null, offerExpiresAt = null }) {
+      return sql.transitionEntry.run(status, offeredAt, offerExpiresAt, id, from).changes === 1;
     },
 
     close() {

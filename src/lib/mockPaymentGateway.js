@@ -18,7 +18,13 @@ export const DECLINED_TOKEN = 'tok_declined';
 
 export function createMockPaymentGateway({ delayMs = 0 } = {}) {
   const chargesByKey = new Map();
+  const chargesById = new Map();
+  const refundsByKey = new Map();
   let chargeCount = 0;
+  let refundCount = 0;
+  let refundedCents = 0;
+  // For tests: make the next refunds fail, like a provider that is down.
+  let failRefunds = false;
 
   return {
     async charge({ amountCents, paymentToken, idempotencyKey }) {
@@ -34,12 +40,44 @@ export function createMockPaymentGateway({ delayMs = 0 } = {}) {
       chargeCount += 1;
       const result = { status: 'succeeded', chargeId: `ch_${newId()}`, amountCents };
       chargesByKey.set(idempotencyKey, result);
+      chargesById.set(result.chargeId, result);
+      return result;
+    },
+
+    // Build 10: give money back. Like charge(), it is idempotent: asking twice
+    // with the same key refunds once. A refund can never be bigger than the charge.
+    async refund({ chargeId, amountCents, idempotencyKey }) {
+      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (failRefunds) return { status: 'failed', reason: 'The payment provider is not available' };
+
+      const previous = refundsByKey.get(idempotencyKey);
+      if (previous) return previous;
+
+      const charge = chargesById.get(chargeId);
+      if (!charge) return { status: 'failed', reason: 'Unknown charge' };
+      if (!Number.isInteger(amountCents) || amountCents < 1 || amountCents > charge.amountCents) {
+        return { status: 'failed', reason: 'Invalid refund amount' };
+      }
+
+      refundCount += 1;
+      refundedCents += amountCents;
+      const result = { status: 'succeeded', refundId: `re_${newId()}`, amountCents };
+      refundsByKey.set(idempotencyKey, result);
       return result;
     },
 
     // For tests: how many times money was actually taken.
     get chargeCount() {
       return chargeCount;
+    },
+    get refundCount() {
+      return refundCount;
+    },
+    get refundedCents() {
+      return refundedCents;
+    },
+    set failRefunds(value) {
+      failRefunds = Boolean(value);
     },
   };
 }
