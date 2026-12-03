@@ -2,6 +2,12 @@
 // Build 9: every request carries "Authorization: Bearer <token>" when someone is logged in.
 
 import { clearSession, loadSession, SESSION_EXPIRED } from './session.js';
+import {
+  listEvents as listMockEvents,
+  getEvent as getMockEvent,
+  createBooking as createMockBooking,
+  pay as payMockBooking,
+} from '../../../public/js/api.js';
 
 const HOLD_SECONDS = 10 * 60; // the server does not send holdUntil, so we work it out
 
@@ -63,33 +69,30 @@ export function me() {
   return request('/api/auth/me');
 }
 
-// ---- events (everyone) ----
+// ---- events (Build 6 mock data) ----
 
-// GET /api/events -> { events, total, limit, offset }. One page at a time.
-export function listEvents({ q = '', city = '', maxPriceCents, onlyAvailable = false, sort = 'date', limit = 20, offset = 0 } = {}) {
-  const params = new URLSearchParams();
-  if (q.trim()) params.set('q', q.trim());
-  if (city) params.set('city', city);
-  if (Number.isFinite(maxPriceCents)) params.set('maxPriceCents', String(maxPriceCents));
-  if (onlyAvailable) params.set('onlyAvailable', 'true');
-  params.set('sort', sort);
-  params.set('limit', String(limit));
-  params.set('offset', String(offset));
-  return request(`/api/events?${params}`);
+export async function listEvents({ q = '', city = '', maxPriceCents, onlyAvailable = false, sort = 'date' } = {}) {
+  const result = await listMockEvents({ q, city, maxPriceCents, onlyAvailable, sort });
+  return {
+    events: result.events,
+    total: result.events.length,
+    limit: result.events.length,
+    offset: 0,
+  };
 }
 
 export function getEvent(id) {
-  return request(`/api/events/${encodeURIComponent(id)}`);
+  return getMockEvent(id);
 }
 
 // ---- attendee ----
 
-export async function createBooking({ tierId, quantity }) {
-  return withHold(await request('/api/bookings', { method: 'POST', body: { tierId, quantity } }));
+export function createBooking({ tierId, quantity }) {
+  return createMockBooking({ tierId, quantity });
 }
 
-export async function pay(reference, paymentToken) {
-  return withHold(await request(`/api/bookings/${encodeURIComponent(reference)}/pay`, { method: 'POST', body: { paymentToken } }));
+export function pay(reference, paymentToken) {
+  return payMockBooking(reference, paymentToken);
 }
 
 // GET /api/bookings -> { bookings: [...] }, newest first, only the caller's own

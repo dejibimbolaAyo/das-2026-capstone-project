@@ -81,11 +81,37 @@ describe('event search', () => {
       assert.throws(() => filterEvents(summaries, { from: 'yesterday-ish' }), DomainError);
       assert.throws(() => filterEvents(summaries, { maxPriceCents: -5 }), DomainError);
     });
-  });
+
+    it('does not change the original summaries when filtering', () => {
+      const original = structuredClone(summaries);
+
+      filterEvents(summaries, { city: 'Lagos' });
+      filterEvents(summaries, { maxPriceCents: 3000 });
+
+      assert.deepEqual(summaries, original);
+    });
+
+    it('rejects impossible dates and non-integer prices', () => {
+      assert.throws(
+        () => filterEvents(summaries, { from: '2026-02-30' }),
+        (error) => error instanceof DomainError && error.code === 'VALIDATION',
+      );
+
+      assert.throws(
+        () => filterEvents(summaries, { maxPriceCents: 12.5 }),
+        (error) => error instanceof DomainError && error.code === 'VALIDATION',
+      );
+    });
+});
 
   describe('sorting', () => {
-    it('by date (default), earliest first', () => {
-      assert.deepEqual(titles(sortEvents(summaries)), ['Tech Summit', 'Food Fair', 'Jazz Night', 'Sold Out Gig']);
+    it('by date, earliest day first and title order for events on the same day', () => {
+      assert.deepEqual(titles(sortEvents(summaries)), [
+        'Food Fair',
+        'Tech Summit',
+        'Jazz Night',
+        'Sold Out Gig',
+      ]);
     });
 
     it('by price, cheapest first', () => {
