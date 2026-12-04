@@ -6,6 +6,7 @@ import TicketForm from '../components/TicketForm.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useEvent } from '../hooks/useEvent.js';
 import { formatDate } from '../lib/format.js';
+import EventCover from '../components/EventCover.jsx';
 
 export default function EventPage() {
   const { id } = useParams();
@@ -22,6 +23,7 @@ export default function EventPage() {
       <Button component={RouterLink} to="/" sx={{ alignSelf: 'flex-start' }}>
         ← All events
       </Button>
+      <EventCover event={event} height={{ xs: 220, md: 360 }} sx={{ borderRadius: 3 }} />
       <Box>
         <Typography variant="h4" component="h1">
           {event.title}

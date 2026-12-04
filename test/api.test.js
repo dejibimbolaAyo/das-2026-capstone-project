@@ -16,6 +16,7 @@ const ADA = 'ada';
 const BAYO = 'bayo';
 
 const SECRET = 'test-secret-test-secret';
+const TICKET_SECRET = 'test-ticket-secret-that-is-separate-and-long';
 // Every name in these tests becomes a user with a signed token. Names starting
 // with "org" are organizers, the rest are attendees.
 const tokenFor = (user) => signToken({ sub: user, role: user.startsWith('org') ? 'organizer' : 'attendee' }, SECRET);
@@ -32,7 +33,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
     beforeEach(async () => {
       if (server) await new Promise((resolve) => server.close(resolve));
       gateway = createMockPaymentGateway();
-      server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway, authSecret: SECRET });
+      server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway, authSecret: SECRET, ticketSecret: TICKET_SECRET });
       await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(0, '127.0.0.1', resolve);
@@ -350,7 +351,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       it('two pay requests at the same moment still charge only once', async () => {
         const slowGateway = createMockPaymentGateway({ delayMs: 20 });
         await new Promise((resolve) => server.close(resolve));
-        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway, authSecret: SECRET });
+        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway, authSecret: SECRET, ticketSecret: TICKET_SECRET });
         await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
         baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -382,11 +383,14 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
-      it('refuses to cancel a paid booking for now, and a booking twice', async () => {
+      it('refunds a paid booking once and refuses to cancel it twice', async () => {
         const { tier } = await publishedEventWithTier({ capacity: 3 });
         const paid = (await book(ADA, tier.id, 1)).body;
         await pay(ADA, paid.reference);
-        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_STATE');
+        const refunded = await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assert.equal(refunded.status, 200);
+        assert.equal(refunded.body.status, 'refunded');
+        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_TRANSITION');
 
         const pending = (await book(ADA, tier.id, 1)).body;
         await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });

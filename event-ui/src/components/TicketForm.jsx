@@ -12,7 +12,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { createBooking } from '../api/api.js';
+import { createBooking, joinWaitlist } from '../api/api.js';
 import { formatMoney } from '../lib/format.js';
 
 export default function TicketForm({ event, onBooked }) {
@@ -21,8 +21,40 @@ export default function TicketForm({ event, onBooked }) {
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [waitlistBusy, setWaitlistBusy] = useState('');
+  const [waitlistMessage, setWaitlistMessage] = useState('');
 
-  if (!firstAvailable) return <Alert severity="info">This event is sold out.</Alert>;
+  if (!firstAvailable) {
+    return (
+      <Paper variant="outlined" sx={{ p: 3, maxWidth: 560 }}>
+        <Stack spacing={2}>
+          <Alert severity="info">This event is sold out.</Alert>
+          {event.tiers.map((tier) => (
+            <Button
+              key={tier.id}
+              variant="outlined"
+              disabled={waitlistBusy === tier.id}
+              onClick={async () => {
+                setWaitlistBusy(tier.id);
+                setWaitlistMessage('');
+                try {
+                  await joinWaitlist(tier.id);
+                  setWaitlistMessage(`Joined the waitlist for ${tier.name}.`);
+                } catch (err) {
+                  setWaitlistMessage(err.message);
+                } finally {
+                  setWaitlistBusy('');
+                }
+              }}
+            >
+              Join waitlist · {tier.name}
+            </Button>
+          ))}
+          {waitlistMessage && <Alert severity="success">{waitlistMessage}</Alert>}
+        </Stack>
+      </Paper>
+    );
+  }
 
   // Everything below is calculated from state, never stored.
   const tier = event.tiers.find((t) => t.id === tierId);

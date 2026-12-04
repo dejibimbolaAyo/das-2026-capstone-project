@@ -13,6 +13,7 @@ export function summarizeEvent(event, tiers) {
     venue: event.venue,
     startsAt: event.startsAt,
     status: event.status,
+    imageUrl: event.imageUrl,
     tierCount: tiers.length,
     minPriceCents: tiers.length ? Math.min(...tiers.map((t) => t.priceCents)) : null,
     seatsLeft: tiers.reduce((total, t) => total + (t.capacity - t.sold), 0),

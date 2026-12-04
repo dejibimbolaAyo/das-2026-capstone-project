@@ -52,6 +52,7 @@ export const openApiDocument = {
     { name: 'Accounts', description: 'Sign up, log in and say who you are.' },
     { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
     { name: 'Bookings', description: 'Attendees book, pay and cancel. Only the person who made a booking can see or change it.' },
+    { name: 'Check-in', description: 'Staff validate and check in paid tickets.' },
     { name: 'System' },
   ],
   paths: {
@@ -90,6 +91,7 @@ export const openApiDocument = {
         responses: {
           200: { description: 'The user and a signed token.', ...json(ref('AuthResult')) },
           401: errorResponse('Wrong email or password.', ['INVALID_CREDENTIALS']),
+          429: errorResponse('Too many login attempts from this IP.', ['RATE_LIMITED']),
         },
       },
     },
@@ -184,6 +186,25 @@ export const openApiDocument = {
         security: [{}, { BearerAuth: [] }],
         parameters: [eventIdParam],
         responses: { 200: { description: 'The event and its tiers.', ...json(ref('EventDetail')) }, 404: errors.notFound },
+      },
+    },
+    '/api/events/{id}/image': {
+      post: {
+        tags: ['Events'],
+        summary: 'Upload an event cover image',
+        description: 'Only the event organizer can upload a PNG, JPEG, or WebP cover image, up to 2 MB.',
+        operationId: 'uploadEventImage',
+        security: asUser,
+        parameters: [eventIdParam],
+        requestBody: { required: true, ...json(ref('EventImageUpload')) },
+        responses: {
+          200: { description: 'The event including its local cover image path.', ...json(ref('EventDetail')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          413: errorResponse('The request body is too large.', ['PAYLOAD_TOO_LARGE']),
+        },
       },
     },
     '/api/events/{id}/tiers': {
@@ -332,6 +353,45 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/checkin': {
+      post: {
+        tags: ['Check-in'],
+        summary: 'Check in a ticket',
+        description: 'Checks a signed ticket for the supplied event. Only staff can use this route; each booking can be checked in once.',
+        operationId: 'checkIn',
+        security: asUser,
+        requestBody: {
+          required: true,
+          ...json({
+            type: 'object',
+            required: ['code', 'eventId'],
+            properties: {
+              code: { type: 'string', description: 'Signed ticket code from the attendee QR.' },
+              eventId: { type: 'string' },
+            },
+          }),
+        },
+        responses: {
+          200: {
+            description: 'The ticket was checked in.',
+            ...json({
+              type: 'object',
+              properties: {
+                reference: { type: 'string' },
+                eventId: { type: 'string' },
+                status: { const: 'checked_in' },
+                checkedInAt: { type: 'string', format: 'date-time' },
+              },
+            }),
+          },
+          400: errorResponse('The code is invalid or does not belong to this event.', ['VALIDATION', 'INVALID_TICKET']),
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          409: errorResponse('The ticket was already checked in.', ['ALREADY_CHECKED_IN']),
+          429: errorResponse('Too many check-in attempts from this IP.', ['RATE_LIMITED']),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -352,6 +412,7 @@ export const openApiDocument = {
             properties: {
               code: { type: 'string', example: 'SOLD_OUT' },
               message: { type: 'string', example: 'Only 1 ticket(s) left in General' },
+              checkedInAt: { type: 'string', format: 'date-time', description: 'When an already-used ticket was first scanned.' },
             },
           },
         },
@@ -394,6 +455,14 @@ export const openApiDocument = {
           startsAt: { type: 'string', format: 'date-time', example: '2026-12-05T17:00:00Z' },
         },
       },
+      EventImageUpload: {
+        type: 'object',
+        required: ['contentType', 'base64'],
+        properties: {
+          contentType: { type: 'string', enum: ['image/jpeg', 'image/png', 'image/webp'] },
+          base64: { type: 'string', description: 'Base64-encoded image bytes, limited to 2 MB decoded.' },
+        },
+      },
       EventSummary: {
         type: 'object',
         properties: {
@@ -402,6 +471,7 @@ export const openApiDocument = {
           city: { type: 'string' },
           venue: { type: 'string' },
           startsAt: { type: 'string', format: 'date-time' },
+          imageUrl: { type: 'string', description: 'Local event cover image path, when uploaded.' },
           status: { type: 'string', enum: ['draft', 'published'] },
           tierCount: { type: 'integer' },
           minPriceCents: { type: ['integer', 'null'], description: 'Price of the cheapest tier, or null with no tiers.' },
@@ -450,6 +520,7 @@ export const openApiDocument = {
             type: 'object',
             properties: {
               tierName: { type: 'string' },
+              ticketCode: { type: 'string', description: 'Signed QR payload. Returned only for paid bookings owned by the caller.' },
               event: {
                 type: 'object',
                 properties: {
@@ -475,6 +546,7 @@ export const openApiDocument = {
           createdAt: { type: 'string', format: 'date-time' },
           paidAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time' },
+          checkedInAt: { type: 'string', format: 'date-time' },
         },
       },
     },

@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS events (
   city          TEXT NOT NULL CHECK (length(trim(city)) > 0),
   venue         TEXT NOT NULL DEFAULT '',
   starts_at     TEXT NOT NULL,
-  status        TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published'))
+  status        TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+  image_url     TEXT
 );
 
 CREATE TABLE IF NOT EXISTS ticket_tiers (
@@ -52,8 +53,24 @@ CREATE TABLE IF NOT EXISTS bookings (
   charge_id     TEXT,
   created_at    TEXT NOT NULL,
   paid_at       TEXT,
-  cancelled_at  TEXT
+  cancelled_at  TEXT,
+  checked_in_at TEXT,
+  refunded_at TEXT,
+  refund_cents INTEGER CHECK (refund_cents IS NULL OR (typeof(refund_cents) = 'integer' AND refund_cents >= 0))
 );
+
+CREATE TABLE IF NOT EXISTS waitlist_entries (
+  id TEXT PRIMARY KEY,
+  tier_id TEXT NOT NULL REFERENCES ticket_tiers (id) ON DELETE CASCADE,
+  event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  status TEXT NOT NULL CHECK (status IN ('waiting', 'offered', 'accepted', 'expired')),
+  joined_at TEXT NOT NULL,
+  offer_expires_at TEXT,
+  UNIQUE (tier_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS waitlist_entries_tier_status ON waitlist_entries (tier_id, status, joined_at);
 
 CREATE INDEX IF NOT EXISTS ticket_tiers_event_id ON ticket_tiers (event_id);
 CREATE INDEX IF NOT EXISTS bookings_tier_id ON bookings (tier_id);

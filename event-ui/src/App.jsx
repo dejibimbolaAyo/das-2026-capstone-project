@@ -22,30 +22,46 @@ function NavBar() {
     <AppBar position="static">
       <Toolbar sx={{ gap: 1 }}>
         <Typography
-          variant="h6"
+          variant="subtitle1"
           component={RouterLink}
           to="/"
-          sx={{ color: 'inherit', textDecoration: 'none', mr: 2 }}
+          sx={{ color: 'inherit', textDecoration: 'none', mr: 2, display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800 }}
         >
+          <Box
+            component="span"
+            aria-hidden="true"
+            sx={{
+              display: 'grid',
+              placeItems: 'center',
+              width: 34,
+              height: 34,
+              borderRadius: 2,
+              bgcolor: 'rgba(255,255,255,.17)',
+              border: '1px solid rgba(255,255,255,.3)',
+              fontSize: 17,
+            }}
+          >
+            E
+          </Box>
           Event Tickets
         </Typography>
         {user && LINKS[user.role]?.map((link) => (
-          <Button key={link.to} color="inherit" component={RouterLink} to={link.to}>
+          <Button key={link.to} color="inherit" component={RouterLink} to={link.to} sx={{ '&:hover': { bgcolor: 'rgba(255,255,255,.13)' } }}>
             {link.label}
           </Button>
         ))}
         <Box sx={{ flexGrow: 1 }} />
         {user ? (
           <>
-            <Typography variant="body2" sx={{ mr: 1 }}>
+            <Typography variant="body2" sx={{ mr: 1, display: { xs: 'none', sm: 'block' } }}>
               {user.name} · {user.role}
             </Typography>
-            <Button color="inherit" onClick={logout}>
+            <Button color="inherit" onClick={logout} sx={{ '&:hover': { bgcolor: 'rgba(255,255,255,.13)' } }}>
               Log out
             </Button>
           </>
         ) : (
-          <Button color="inherit" component={RouterLink} to="/login">
+          <Button color="inherit" component={RouterLink} to="/login" sx={{ '&:hover': { bgcolor: 'rgba(255,255,255,.13)' } }}>
             Log in
           </Button>
         )}
@@ -75,6 +91,9 @@ export default function App() {
           <Route path="*" element={<Typography>Page not found.</Typography>} />
         </Routes>
       </Container>
+      <Box component="footer" sx={{ borderTop: 1, borderColor: 'divider', py: 3, textAlign: 'center', color: 'text.secondary' }}>
+        <Typography variant="body2">Event Tickets · Secure mock bookings for the 2026 capstone</Typography>
+      </Box>
     </>
   );
 }
