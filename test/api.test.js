@@ -10,10 +10,16 @@ import { createMockPaymentGateway } from '../src/lib/mockPaymentGateway.js';
 import { createMemoryRepository } from '../src/repositories/memory.js';
 import { createSqliteRepository } from '../src/repositories/sqlite.js';
 import { signToken } from '../src/lib/token.js';
+import { createClock } from '../src/lib/clock.js';
 
 const ORGANIZER = 'org-1';
 const ADA = 'ada';
 const BAYO = 'bayo';
+
+let server;
+let baseUrl;
+let gateway;
+let clock;
 
 const SECRET = 'test-secret-test-secret';
 // Every name in these tests becomes a user with a signed token. Names starting
@@ -31,12 +37,22 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
     // A fresh server for every test, so no test depends on another.
     beforeEach(async () => {
       if (server) await new Promise((resolve) => server.close(resolve));
+
       gateway = createMockPaymentGateway();
-      server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway, authSecret: SECRET });
+      clock = createClock();
+
+      server = createTicketingServer({
+        repository: makeRepository(),
+        paymentGateway: gateway,
+        authSecret: SECRET,
+        clock,
+      });
+
       await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(0, '127.0.0.1', resolve);
       });
+
       baseUrl = `http://127.0.0.1:${server.address().port}`;
     });
 
@@ -44,9 +60,10 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       if (server) await new Promise((resolve) => server.close(resolve));
     });
 
-    async function call(method, path, { user, body } = {}) {
+    async function call(method, path, { user, token, body } = {}) {
       const headers = {};
-      if (user) headers.authorization = `Bearer ${tokenFor(user)}`;
+      if (token) headers.authorization = `Bearer ${token}`;
+      else if (user) headers.authorization = `Bearer ${tokenFor(user)}`;
       if (body !== undefined) headers['content-type'] = 'application/json';
       const response = await fetch(`${baseUrl}${path}`, {
         method,
@@ -91,6 +108,14 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
 
     async function book(user, tierId, quantity) {
       return call('POST', '/api/bookings', { user, body: { tierId, quantity } });
+    }
+
+    async function signup(name, email) {
+      const result = await call('POST', '/api/auth/signup', {
+        body: { name, email, password: 'test-password-123', role: 'attendee' },
+      });
+      assert.equal(result.status, 201);
+      return result.body;
     }
 
     const pay = (user, reference, paymentToken = 'tok_success') =>
@@ -360,7 +385,12 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       it('two pay requests at the same moment still charge only once', async () => {
         const slowGateway = createMockPaymentGateway({ delayMs: 20 });
         await new Promise((resolve) => server.close(resolve));
-        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway, authSecret: SECRET });
+        server = createTicketingServer({
+          repository: makeRepository(),
+          paymentGateway: slowGateway,
+          authSecret: SECRET,
+          clock,
+        });
         await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
         baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -383,31 +413,333 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       });
     });
 
-    describe('cancel an unpaid booking', () => {
+    describe('Build 8 waitlist API', () => {
+      it('rejects joining before sell-out, prevents duplicates, and keeps lists private', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 2 });
+        const first = await signup('Waitlist One', 'waitlist-one@example.com');
+        const second = await signup('Waitlist Two', 'waitlist-two@example.com');
+
+        assertError(await call('POST', '/api/waitlist', {
+          token: first.token,
+          body: { tierId: tier.id, quantity: 1 },
+        }), 409, 'NOT_SOLD_OUT');
+
+        await book(ADA, tier.id, 2);
+
+        const joined = await call('POST', '/api/waitlist', {
+          token: first.token,
+          body: { tierId: tier.id, quantity: 1 },
+        });
+        assert.equal(joined.status, 201);
+        assert.equal(joined.body.status, 'waiting');
+
+        assertError(await call('POST', '/api/waitlist', {
+          token: first.token,
+          body: { tierId: tier.id, quantity: 1 },
+        }), 409, 'ALREADY_ON_WAITLIST');
+
+        const secondJoined = await call('POST', '/api/waitlist', {
+          token: second.token,
+          body: { tierId: tier.id, quantity: 1 },
+        });
+        assert.equal(secondJoined.status, 201);
+
+        const firstList = await call('GET', '/api/waitlist', { token: first.token });
+        const secondList = await call('GET', '/api/waitlist', { token: second.token });
+
+        assert.equal(firstList.status, 200);
+        assert.equal(firstList.body.entries.length, 1);
+        assert.equal(firstList.body.entries[0].userId, first.user.id);
+        assert.equal(secondList.body.entries.length, 1);
+        assert.equal(secondList.body.entries[0].userId, second.user.id);
+      });
+
+      it('offers seats in FIFO order and accepts an offer as a pending booking', async () => {
+        const { event, tier } = await publishedEventWithTier({
+          priceCents: 2500,
+          capacity: 1,
+        });
+
+        const first = await signup('First in Queue', 'first-queue@example.com');
+        const second = await signup('Second in Queue', 'second-queue@example.com');
+        const originalBooking = (await book(ADA, tier.id, 1)).body;
+
+        await call('POST', '/api/waitlist', {
+          token: first.token,
+          body: { tierId: tier.id, quantity: 1 },
+        });
+        await call('POST', '/api/waitlist', {
+          token: second.token,
+          body: { tierId: tier.id, quantity: 1 },
+        });
+
+        const cancelled = await call(
+          'POST',
+          `/api/bookings/${originalBooking.reference}/cancel`,
+          { user: ADA },
+        );
+        assert.equal(cancelled.status, 200);
+
+        const firstList = await call('GET', '/api/waitlist', { token: first.token });
+        const secondList = await call('GET', '/api/waitlist', { token: second.token });
+
+        assert.equal(firstList.body.offers.length, 1);
+        assert.equal(firstList.body.offers[0].status, 'active');
+        assert.equal(secondList.body.offers.length, 0);
+
+        const offer = firstList.body.offers[0];
+        const accepted = await call(
+          'POST',
+          `/api/waitlist/offers/${offer.id}/accept`,
+          { token: first.token },
+        );
+
+        assert.equal(accepted.status, 201);
+        assert.equal(accepted.body.status, 'pending');
+        assert.equal(accepted.body.quantity, 1);
+        assert.equal(accepted.body.amountCents, 2500);
+
+        const eventAfterAcceptance = await call('GET', `/api/events/${event.id}`);
+        assert.equal(eventAfterAcceptance.body.tiers[0].seatsLeft, 0);
+
+        const released = await call(
+          'POST',
+          `/api/bookings/${accepted.body.reference}/cancel`,
+          { token: first.token },
+        );
+        assert.equal(released.status, 200);
+
+        const nextList = await call('GET', '/api/waitlist', { token: second.token });
+        assert.equal(nextList.body.offers.length, 1);
+        assert.equal(nextList.body.offers[0].status, 'active');
+      });
+    });
+    describe('S10 unpaid booking expiry', () => {
+      const HOLD_DURATION_MS = 10 * 60 * 1000;
+
+      async function pendingBooking() {
+        const { event, tier } = await publishedEventWithTier({
+          priceCents: 2500,
+          capacity: 3,
+        });
+
+        const booking = (await book(ADA, tier.id, 2)).body;
+        return { event, tier, booking };
+      }
+
+      it('expires an unpaid booking after 10 minutes and releases its seats', async () => {
+        const { event, booking } = await pendingBooking();
+
+        clock.advance(HOLD_DURATION_MS);
+
+        const result = await call('GET', `/api/bookings/${booking.reference}`, {
+          user: ADA,
+        });
+
+        assert.equal(result.status, 200);
+        assert.equal(result.body.status, 'expired');
+        assert.equal(
+          (await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft,
+          3,
+        );
+      });
+
+      it('expires bookings when the attendee opens My Tickets', async () => {
+        const { event, booking } = await pendingBooking();
+
+        clock.advance(HOLD_DURATION_MS);
+
+        const result = await call('GET', '/api/bookings', { user: ADA });
+
+        assert.equal(result.status, 200);
+        assert.equal(result.body.bookings[0].reference, booking.reference);
+        assert.equal(result.body.bookings[0].status, 'expired');
+        assert.equal(
+          (await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft,
+          3,
+        );
+      });
+
+      it('does not release the same seats twice when an expired booking is accessed again', async () => {
+        const { event, booking } = await pendingBooking();
+
+        clock.advance(HOLD_DURATION_MS);
+
+        await call('GET', `/api/bookings/${booking.reference}`, { user: ADA });
+        await call('GET', `/api/bookings/${booking.reference}`, { user: ADA });
+
+        assert.equal(
+          (await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft,
+          3,
+        );
+      });
+
+      it('rejects payment after expiry without charging the card', async () => {
+        const { event, booking } = await pendingBooking();
+
+        clock.advance(HOLD_DURATION_MS);
+
+        assertError(
+          await pay(ADA, booking.reference),
+          409,
+          'BOOKING_EXPIRED',
+        );
+
+        assert.equal(gateway.chargeCount, 0);
+        assert.equal(
+          (await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft,
+          3,
+        );
+      });
+
+      it('does not expire a booking that was already paid', async () => {
+        const { event, booking } = await pendingBooking();
+
+        await pay(ADA, booking.reference);
+        clock.advance(HOLD_DURATION_MS);
+
+        const result = await call('GET', `/api/bookings/${booking.reference}`, {
+          user: ADA,
+        });
+
+        assert.equal(result.status, 200);
+        assert.equal(result.body.status, 'paid');
+        assert.equal(
+          (await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft,
+          1,
+        );
+      });
+    });
+
+    describe('cancelling bookings and refunds', () => {
+      const DAY_MS = 24 * 60 * 60 * 1000;
+
+      function eventStartingIn(days) {
+        return new Date(Date.now() + days * DAY_MS).toISOString();
+      }
+
+      async function paidBooking(daysUntilEvent, { priceCents = 10001, capacity = 3 } = {}) {
+        const { event, tier } = await publishedEventWithTier(
+          { priceCents, capacity },
+          { startsAt: eventStartingIn(daysUntilEvent) },
+        );
+
+        const booking = (await book(ADA, tier.id, 1)).body;
+        await pay(ADA, booking.reference);
+
+        return { event, tier, booking };
+      }
+
       it('cancels a pending booking and frees its seats', async () => {
         const { event, tier } = await publishedEventWithTier({ capacity: 3 });
         const booking = (await book(ADA, tier.id, 3)).body;
-        const result = await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: ADA });
+
+        const result = await call('POST', `/api/bookings/${booking.reference}/cancel`, {
+          user: ADA,
+        });
+
+        assert.equal(result.status, 200);
         assert.equal(result.body.status, 'cancelled');
         assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
-      it('refuses to cancel a paid booking for now, and a booking twice', async () => {
-        const { tier } = await publishedEventWithTier({ capacity: 3 });
-        const paid = (await book(ADA, tier.id, 1)).body;
-        await pay(ADA, paid.reference);
-        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_STATE');
+      it('issues a full refund when cancelling at least 7 days before the event', async () => {
+        const { event, booking } = await paidBooking(10);
 
-        const pending = (await book(ADA, tier.id, 1)).body;
-        await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
-        assertError(await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA }), 409, 'INVALID_TRANSITION');
+        const result = await call('POST', `/api/bookings/${booking.reference}/cancel`, {
+          user: ADA,
+        });
+
+        assert.equal(result.status, 200);
+        assert.equal(result.body.status, 'refunded');
+        assert.equal(result.body.refundAmountCents, 10001);
+        assert.equal(gateway.refundCount, 1);
+        assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
-      it("refuses to cancel someone else's booking", async () => {
+      it('issues a 50% refund when cancelling between 2 and 7 days before the event', async () => {
+        const { event, booking } = await paidBooking(3);
+
+        const result = await call('POST', `/api/bookings/${booking.reference}/cancel`, {
+          user: ADA,
+        });
+
+        assert.equal(result.status, 200);
+        assert.equal(result.body.status, 'refunded');
+        assert.equal(result.body.refundAmountCents, 5000);
+        assert.equal(gateway.refundCount, 1);
+        assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
+      });
+
+      it('cancels without a refund when the event is less than 2 days away', async () => {
+        const { event, booking } = await paidBooking(1);
+
+        const result = await call('POST', `/api/bookings/${booking.reference}/cancel`, {
+          user: ADA,
+        });
+
+        assert.equal(result.status, 200);
+        assert.equal(result.body.status, 'cancelled');
+        assert.equal(result.body.refundAmountCents, 0);
+        assert.equal(gateway.refundCount, 0);
+        assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
+      });
+
+      it('rejects cancellation after the event has started', async () => {
+        const { booking } = await paidBooking(-1);
+
+        assertError(
+          await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: ADA }),
+          409,
+          'EVENT_STARTED',
+        );
+
+        assert.equal(gateway.refundCount, 0);
+      });
+
+      it('does not refund or release seats twice when cancellation is repeated', async () => {
+        const { event, booking } = await paidBooking(10);
+
+        const first = await call('POST', `/api/bookings/${booking.reference}/cancel`, {
+          user: ADA,
+        });
+
+        assert.equal(first.status, 200);
+
+        assertError(
+          await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: ADA }),
+          409,
+          'INVALID_TRANSITION',
+        );
+
+        assert.equal(gateway.refundCount, 1);
+        assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
+      });
+
+      it('rejects cancelling someone elseâ€™s booking', async () => {
         const { tier } = await publishedEventWithTier();
         const booking = (await book(ADA, tier.id, 1)).body;
-        assertError(await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: BAYO }), 403, 'FORBIDDEN');
+
+        assertError(
+          await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: BAYO }),
+          403,
+          'FORBIDDEN',
+        );
+      });
+
+      it('rejects cancelling the same pending booking twice', async () => {
+        const { tier } = await publishedEventWithTier();
+        const booking = (await book(ADA, tier.id, 1)).body;
+
+        await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: ADA });
+
+        assertError(
+          await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: ADA }),
+          409,
+          'INVALID_TRANSITION',
+        );
       });
     });
+
   });
 }

@@ -237,7 +237,77 @@ export const openApiDocument = {
         },
       },
     },
-    '/api/bookings': {
+    '/api/waitlist': {
+      get: {
+        tags: ['Waitlist'],
+        summary: 'My waitlist entries and offers',
+        description: 'Returns only the authenticated attendee’s waitlist entries and offers.',
+        operationId: 'listMyWaitlist',
+        security: asUser,
+        responses: {
+          200: {
+            description: 'Your waitlist entries and offers.',
+            ...json({
+              type: 'object',
+              properties: {
+                entries: { type: 'array', items: { type: 'object' } },
+                offers: { type: 'array', items: { type: 'object' } },
+              },
+            }),
+          },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Join a ticket waitlist',
+        description: 'Joins the waitlist when the requested ticket quantity is unavailable.',
+        operationId: 'joinWaitlist',
+        security: asUser,
+        requestBody: {
+          required: true,
+          ...json({
+            type: 'object',
+            required: ['tierId', 'quantity'],
+            properties: {
+              tierId: { type: 'string' },
+              quantity: { type: 'integer', minimum: 1, maximum: 10 },
+            },
+          }),
+        },
+        responses: {
+          201: { description: 'The new waitlist entry.', ...json({ type: 'object' }) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The tier is not sold out for the requested quantity, or the attendee is already waiting.', ['NOT_SOLD_OUT', 'ALREADY_ON_WAITLIST']),
+        },
+      },
+    },
+    '/api/waitlist/offers/{id}/accept': {
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Accept a waitlist offer',
+        description: 'Accepts an active ticket offer and creates a pending booking.',
+        operationId: 'acceptWaitlistOffer',
+        security: asUser,
+        parameters: [{
+          name: 'id',
+          in: 'path',
+          required: true,
+          schema: { type: 'string' },
+        }],
+        responses: {
+          201: { description: 'The pending booking created from the offer.', ...json({ type: 'object' }) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The offer has expired or is no longer active.', ['OFFER_EXPIRED']),
+        },
+      },
+    },    '/api/bookings': {
       get: {
         tags: ['Bookings'],
         summary: 'My bookings',

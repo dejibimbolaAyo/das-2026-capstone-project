@@ -26,28 +26,51 @@ async function publishedTier(events, tier = {}) {
 }
 
 describe('SQLite repository', () => {
+
   it('keeps its data after the database is closed and opened again (a server restart)', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'ticketing-'));
     const path = join(directory, 'ticketing.db');
+
+    let first;
+    let second;
+
     try {
-      const first = createSqliteRepository({ path });
+      first = createSqliteRepository({ path });
       const { events, bookings } = services(first);
       const { event, tier } = await publishedTier(events);
-      const booking = await bookings.book('ada', { tierId: tier.id, quantity: 2 });
-      await bookings.pay('ada', booking.reference, { paymentToken: 'tok_success' });
+
+      const booking = await bookings.book('ada', {
+        tierId: tier.id,
+        quantity: 2,
+      });
+
+      await bookings.pay('ada', booking.reference, {
+        paymentToken: 'tok_success',
+      });
+
       first.close();
 
-      const second = createSqliteRepository({ path });
+      second = createSqliteRepository({ path });
       const again = services(second);
       const view = await again.events.getEvent('someone', event.id);
+
       assert.equal(view.title, 'Lagos Tech Meetup');
       assert.equal(view.tiers[0].seatsLeft, 3);
+
       const saved = await again.bookings.getBooking('ada', booking.reference);
+
       assert.equal(saved.status, 'paid');
       assert.equal(saved.quantity, 2);
-      second.close();
     } finally {
-      rmSync(directory, { recursive: true, force: true });
+      if (second) second.close();
+      if (first) first.close();
+
+      rmSync(directory, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 
@@ -87,6 +110,146 @@ describe('SQLite repository', () => {
     assert.equal(await repository.releaseSeats(tier.id, 1), false); // never below 0
     assert.equal((await repository.findTier(tier.id)).sold, 0);
     repository.close();
+  });
+
+    it('transitions a booking and releases its seats exactly once', async () => {
+    const repository = createSqliteRepository();
+    const { events, bookings } = services(repository);
+    const { tier } = await publishedTier(events, { capacity: 3 });
+
+    const booking = await bookings.book('ada', {
+      tierId: tier.id,
+      quantity: 2,
+    });
+
+    const cancelled = {
+      ...booking,
+      status: 'cancelled',
+      cancelledAt: new Date().toISOString(),
+    };
+
+    const first = await repository.transitionBookingAndReleaseSeats(
+      cancelled,
+      'pending',
+    );
+
+    assert.equal(first.status, 'cancelled');
+    assert.equal((await repository.findTier(tier.id)).sold, 0);
+
+    const second = await repository.transitionBookingAndReleaseSeats(
+      cancelled,
+      'pending',
+    );
+
+    assert.equal(second, false);
+    assert.equal((await repository.findTier(tier.id)).sold, 0);
+
+    repository.close();
+  });
+
+    it('offers seats in FIFO order, passes expired offers to the next person, and accepts the next offer', async () => {
+    const repository = createSqliteRepository();
+
+    try {
+      const { events } = services(repository);
+      const { event, tier } = await publishedTier(events, { capacity: 2 });
+
+      // Fill the tier so both attendees must join the waitlist.
+      assert.equal(await repository.reserveSeats(tier.id, 2), true);
+
+      const firstEntry = {
+        id: 'entry-ada',
+        tierId: tier.id,
+        userId: 'ada',
+        quantity: 1,
+        status: 'waiting',
+        createdAt: '2026-12-04T10:00:00.000Z',
+      };
+
+      const secondEntry = {
+        id: 'entry-tobi',
+        tierId: tier.id,
+        userId: 'tobi',
+        quantity: 1,
+        status: 'waiting',
+        createdAt: '2026-12-04T10:01:00.000Z',
+      };
+
+      await repository.insertWaitlistEntry(firstEntry);
+      await repository.insertWaitlistEntry(secondEntry);
+
+      // One seat becomes available.
+      assert.equal(await repository.releaseSeats(tier.id, 1), true);
+
+      const firstOffer = await repository.offerNextWaitlistEntry(tier.id, {
+        id: 'offer-ada',
+        createdAt: '2026-12-04T10:02:00.000Z',
+        expiresAt: '2026-12-04T10:07:00.000Z',
+      });
+
+      assert.equal(firstOffer.entry.userId, 'ada');
+      assert.equal(firstOffer.offer.status, 'active');
+      assert.equal((await repository.findTier(tier.id)).sold, 2);
+
+      // Ada's offer expires. The reserved seat is released exactly once.
+      const expiredTierId = await repository.expireWaitlistOffer(
+        'offer-ada',
+        new Date('2026-12-04T10:08:00.000Z'),
+      );
+
+      assert.equal(expiredTierId, tier.id);
+      assert.equal((await repository.findTier(tier.id)).sold, 1);
+
+      assert.equal(
+        await repository.expireWaitlistOffer(
+          'offer-ada',
+          new Date('2026-12-04T10:09:00.000Z'),
+        ),
+        false,
+      );
+
+      assert.equal((await repository.findTier(tier.id)).sold, 1);
+
+      // The next offer goes to Tobi.
+      const secondOffer = await repository.offerNextWaitlistEntry(tier.id, {
+        id: 'offer-tobi',
+        createdAt: '2026-12-04T10:10:00.000Z',
+        expiresAt: '2026-12-04T10:15:00.000Z',
+      });
+
+      assert.equal(secondOffer.entry.userId, 'tobi');
+
+      // Tobi accepts. This creates a pending booking without reserving
+      // the same seat a second time.
+      const booking = {
+        id: 'booking-tobi',
+        reference: 'TOBI1234',
+        userId: 'tobi',
+        eventId: event.id,
+        tierId: tier.id,
+        quantity: 1,
+        amountCents: tier.priceCents,
+        status: 'pending',
+        createdAt: '2026-12-04T10:11:00.000Z',
+      };
+
+      const accepted = await repository.acceptWaitlistOffer(
+        'offer-tobi',
+        'tobi',
+        booking,
+        new Date('2026-12-04T10:11:00.000Z'),
+      );
+
+      assert.equal(accepted.reference, 'TOBI1234');
+      assert.equal(accepted.status, 'pending');
+      assert.equal((await repository.findTier(tier.id)).sold, 2);
+
+      const savedBooking = await repository.findBookingByReference('TOBI1234');
+      assert.equal(savedBooking.userId, 'tobi');
+
+    } finally {
+      repository.close();
+    }
   });
 });
 

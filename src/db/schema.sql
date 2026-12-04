@@ -48,13 +48,61 @@ CREATE TABLE IF NOT EXISTS bookings (
   tier_id       TEXT NOT NULL REFERENCES ticket_tiers (id),
   quantity      INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity BETWEEN 1 AND 10),
   amount_cents  INTEGER NOT NULL CHECK (typeof(amount_cents) = 'integer' AND amount_cents >= 0),
-  status        TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'cancelled', 'refunded', 'checked_in')),
+  status        TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'cancelled', 'expired', 'refunded', 'checked_in')),
   charge_id     TEXT,
   created_at    TEXT NOT NULL,
   paid_at       TEXT,
-  cancelled_at  TEXT
+  cancelled_at  TEXT,
+  refund_amount_cents INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS ticket_tiers_event_id ON ticket_tiers (event_id);
 CREATE INDEX IF NOT EXISTS bookings_tier_id ON bookings (tier_id);
 CREATE INDEX IF NOT EXISTS bookings_user_id ON bookings (user_id);
+-- Build 8: persistent waitlist entries.
+CREATE TABLE IF NOT EXISTS waitlist_entries (
+  id          TEXT PRIMARY KEY,
+  tier_id     TEXT NOT NULL REFERENCES ticket_tiers (id) ON DELETE CASCADE,
+  user_id     TEXT NOT NULL REFERENCES users (id),
+  quantity    INTEGER NOT NULL CHECK (
+    typeof(quantity) = 'integer' AND quantity BETWEEN 1 AND 10
+  ),
+  status      TEXT NOT NULL DEFAULT 'waiting' CHECK (
+    status IN ('waiting', 'offered', 'accepted', 'expired', 'cancelled')
+  ),
+  created_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS waitlist_entries_fifo
+ON waitlist_entries (tier_id, status, created_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS waitlist_entries_active_unique
+ON waitlist_entries (tier_id, user_id)
+WHERE status IN ('waiting', 'offered');
+
+-- Build 8: timed seat offers.
+CREATE TABLE IF NOT EXISTS waitlist_offers (
+  id           TEXT PRIMARY KEY,
+  entry_id     TEXT NOT NULL UNIQUE REFERENCES waitlist_entries (id),
+  tier_id      TEXT NOT NULL REFERENCES ticket_tiers (id) ON DELETE CASCADE,
+  user_id      TEXT NOT NULL REFERENCES users (id),
+  quantity     INTEGER NOT NULL CHECK (
+    typeof(quantity) = 'integer' AND quantity BETWEEN 1 AND 10
+  ),
+  status       TEXT NOT NULL DEFAULT 'active' CHECK (
+    status IN ('active', 'accepted', 'expired', 'cancelled')
+  ),
+  created_at   TEXT NOT NULL,
+  expires_at   TEXT NOT NULL,
+  accepted_at  TEXT
+);
+
+CREATE INDEX IF NOT EXISTS waitlist_offers_user_id
+ON waitlist_offers (user_id, status);
+
+CREATE INDEX IF NOT EXISTS waitlist_offers_expiry
+ON waitlist_offers (status, expires_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS waitlist_offers_one_active_per_tier
+ON waitlist_offers (tier_id)
+WHERE status = 'active';
