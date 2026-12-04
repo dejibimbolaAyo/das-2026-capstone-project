@@ -1,50 +1,49 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import Checkout from '../components/Checkout.jsx';
 import TicketForm from '../components/TicketForm.jsx';
-import { useAuth } from '../auth/AuthContext.jsx';
 import { useEvent } from '../hooks/useEvent.js';
 import { formatDate } from '../lib/format.js';
 
 export default function EventPage() {
   const { id } = useParams();
   const { event, status } = useEvent(id);
-  const { user } = useAuth();
   const [booking, setBooking] = useState(null);
 
-  if (status === 'loading') return <Typography role="status">Loading event…</Typography>;
-  if (status === 'notfound') return <Alert severity="warning">That event does not exist.</Alert>;
-  if (status === 'error') return <Alert severity="error">Could not load this event. Please try again.</Alert>;
+  if (status === 'loading') {
+    return <p role="status" className="p-8 text-slate-500">Loading event…</p>;
+  }
+
+  if (status === 'notfound') {
+    return <p role="alert" className="m-8 rounded-xl bg-amber-50 p-5 text-amber-800">That event does not exist.</p>;
+  }
+
+  if (status === 'error') {
+    return <p role="alert" className="m-8 rounded-xl bg-red-50 p-5 text-red-700">Could not load this event. Please try again.</p>;
+  }
 
   return (
-    <Stack spacing={3}>
-      <Button component={RouterLink} to="/" sx={{ alignSelf: 'flex-start' }}>
+    <section className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
+      <RouterLink to="/" className="inline-flex rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition hover:border-orange-400 hover:text-orange-600">
         ← All events
-      </Button>
-      <Box>
-        <Typography variant="h4" component="h1">
-          {event.title}
-        </Typography>
-        <Typography color="text.secondary">
-          {event.venue}, {event.city} · {formatDate(event.startsAt)}
-        </Typography>
-      </Box>
+      </RouterLink>
 
-      {!user ? (
-        <Alert
-          severity="info"
-          action={<Button color="inherit" component={RouterLink} to="/login" state={{ from: `/events/${id}` }}>Log in to book</Button>}
-        >
-          Log in or create an account to buy tickets.
-        </Alert>
-      ) : user.role !== 'attendee' ? (
-        <Alert severity="info">You are logged in as {user.role}. Only attendee accounts can buy tickets.</Alert>
-      ) : booking ? (
-        <Checkout booking={booking} event={event} onRestart={() => setBooking(null)} />
-      ) : (
-        <TicketForm event={event} onBooked={setBooking} />
-      )}
-    </Stack>
+      <div className="mt-8 overflow-hidden rounded-3xl bg-[#111c31] p-7 text-white sm:p-10">
+        <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-orange-300">{event.city}</p>
+        <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">{event.title}</h1>
+        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-300">
+          <span>{event.venue}</span>
+          <span>{formatDate(event.startsAt)}</span>
+        </div>
+      </div>
+
+      <div className="mt-8">
+        {booking ? (
+          <Checkout booking={booking} event={event} onRestart={() => setBooking(null)} />
+        ) : (
+          <TicketForm event={event} onBooked={setBooking} />
+        )}
+      </div>
+    </section>
   );
 }

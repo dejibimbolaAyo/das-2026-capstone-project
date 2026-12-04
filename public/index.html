@@ -1,32 +1,62 @@
+﻿
 <!doctype html>
 <html lang="en">
   <head>
+    <!-- Set the character encoding and make the page responsive. -->
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing</title>
+
+    <!-- Page title and stylesheet. -->
+    <title>Group 71 Event Ticketing</title>
     <link rel="stylesheet" href="/css/styles.css">
   </head>
   <body>
+    <!-- Site header with homepage branding and API documentation link. -->
     <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
+      <a class="brand" href="/">Group 71 Event Ticketing</a>
       <a href="/docs">API docs</a>
     </header>
+
     <main>
+      <!-- Main heading for the event browsing page. -->
       <h1>Find an event</h1>
 
+      <!-- Form containing all event search, filter, and sorting controls. -->
       <form id="filters" class="filters">
+
+        <!-- Search events by title or venue. -->
         <div class="field">
           <label for="q">Search events</label>
           <input id="q" name="q" type="search" placeholder="Title or venue">
         </div>
+
+        <!-- Filter events by city. Options are populated by JavaScript. -->
         <div class="field">
           <label for="city">City</label>
-          <select id="city" name="city"><option value="">All cities</option></select>
+          <select id="city" name="city">
+            <option value="">All cities</option>
+          </select>
         </div>
+
+        <!-- Show events whose cheapest ticket is within this price. -->
         <div class="field">
           <label for="maxPrice">Maximum price (₦)</label>
-          <input id="maxPrice" name="maxPrice" type="number" min="0" step="100" inputmode="numeric">
+          <input id="maxPrice" name="maxPrice" type="number" min="0" step="1" inputmode="numeric">
         </div>
+
+        <!-- Set the beginning of the event date range. -->
+        <div class="field">
+          <label for="from">From date</label>
+          <input id="from" name="from" type="date">
+        </div>
+
+        <!-- Set the end of the event date range. -->
+        <div class="field">
+          <label for="to">To date</label>
+          <input id="to" name="to" type="date">
+        </div>
+
+        <!-- Choose how matching events should be ordered. -->
         <div class="field">
           <label for="sort">Sort by</label>
           <select id="sort" name="sort">
@@ -35,12 +65,19 @@
             <option value="availability">Availability</option>
           </select>
         </div>
+
+        <!-- Submit the selected filters. -->
         <button type="submit" class="primary">Apply</button>
       </form>
 
+      <!-- Displays loading messages, result counts, and errors. -->
       <p id="status" role="status" class="status"></p>
+
+      <!-- JavaScript dynamically renders matching event cards here. -->
       <ul id="events" class="event-list"></ul>
     </main>
+
+    <!-- Load the homepage JavaScript as an ES module. -->
     <script type="module" src="/js/pages/home.js"></script>
   </body>
 </html>

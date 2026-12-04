@@ -4,14 +4,16 @@ export const BOOKING_STATES = Object.freeze([
   'pending',
   'paid',
   'cancelled',
+  'expired',
   'refunded',
   'checked_in',
 ]);
 
 export const BOOKING_TRANSITIONS = Object.freeze({
-  pending: Object.freeze(['paid', 'cancelled']),
+  pending: Object.freeze(['paid', 'cancelled', 'expired']),
   paid: Object.freeze(['checked_in', 'refunded', 'cancelled']),
   cancelled: Object.freeze([]),
+  expired: Object.freeze([]),
   refunded: Object.freeze([]),
   checked_in: Object.freeze([]),
 });

@@ -16,3 +16,20 @@ export const DATABASE_PATH = process.env.DATABASE_PATH || DEFAULT_DATABASE_PATH;
 // server makes a random one each time it starts, so everyone is logged out on
 // a restart.
 export const AUTH_SECRET = process.env.AUTH_SECRET || undefined;
+
+// Build 8: waitlist offer and maintenance timing.
+export const WAITLIST_OFFER_DURATION_MS = Number(
+  process.env.WAITLIST_OFFER_DURATION_MS || 5 * 60 * 1000,
+);
+
+export const MAINTENANCE_INTERVAL_MS = Number(
+  process.env.MAINTENANCE_INTERVAL_MS || 30 * 1000,
+);
+
+if (!Number.isInteger(WAITLIST_OFFER_DURATION_MS) || WAITLIST_OFFER_DURATION_MS <= 0) {
+  throw new RangeError('WAITLIST_OFFER_DURATION_MS must be a positive integer');
+}
+
+if (!Number.isInteger(MAINTENANCE_INTERVAL_MS) || MAINTENANCE_INTERVAL_MS <= 0) {
+  throw new RangeError('MAINTENANCE_INTERVAL_MS must be a positive integer');
+}
