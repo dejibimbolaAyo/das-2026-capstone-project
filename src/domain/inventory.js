@@ -154,3 +154,53 @@ export function offerNextOnWaitlist(store, tierId) {
   if (!head || seatsLeft(tier) < head.quantity) return undefined;
   return queue.dequeue();
 }
+
+// ---- Build 2: publishing and the public list ----
+
+function getEvent(store, eventId) {
+  const event = store.events.get(eventId);
+  if (!event) throw new DomainError('NOT_FOUND', 'Event not found');
+  return event;
+}
+
+export function publishEvent(store, eventId) {
+  const event = getEvent(store, eventId);
+  if (event.status === 'published') {
+    throw new DomainError('INVALID_STATE', 'Event is already published');
+  }
+  if (event.tierIds.length === 0) {
+    throw new DomainError('INVALID_STATE', 'Add at least one ticket tier before publishing');
+  }
+  event.status = 'published';
+  return event;
+}
+
+export function unpublishEvent(store, eventId) {
+  const event = getEvent(store, eventId);
+  if (event.status !== 'published') {
+    throw new DomainError('INVALID_STATE', 'Only a published event can be unpublished');
+  }
+  event.status = 'draft';
+  return event;
+}
+
+// Plain, flat copies of the events: safe to search, filter and sort without
+// touching the store. cheapestPriceCents is null for an event with no tiers.
+export function listEventSummaries(store, { publishedOnly = true } = {}) {
+  const summaries = [];
+  for (const event of store.events.values()) {
+    if (publishedOnly && event.status !== 'published') continue;
+    const tiers = event.tierIds.map((id) => store.tiers.get(id));
+    summaries.push({
+      id: event.id,
+      title: event.title,
+      city: event.city,
+      venue: event.venue,
+      startsAt: event.startsAt,
+      status: event.status,
+      cheapestPriceCents: tiers.length ? Math.min(...tiers.map((t) => t.priceCents)) : null,
+      seatsLeft: tiers.reduce((total, t) => total + seatsLeft(t), 0),
+    });
+  }
+  return summaries;
+}
