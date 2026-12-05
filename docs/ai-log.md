@@ -55,3 +55,9 @@ Prompt 1: Build 2 implementation review
 - What I asked: Review the Build 2 requirements for event search, filtering, sorting, backlog acceptance criteria and automated tests.
 - What came back: The existing project contained a stable merge sort, event search and filtering functions, publishing functionality, and automated tests covering the required stories.
 - What was wrong (or "nothing"): The first test run passed all 194 tests with zero failures. No functional failure was observed during verification. I confirmed that the three S04 acceptance criteria were documented and committed them to the repository.
+## Build 3
+
+### Prompt 1: Build 3 implementation and verification
+- **What I asked:** Implement the layered architecture, booking state machine, HTTP server, health endpoint, and static file serving.
+- **What came back:** The project included the architecture, booking state machine, router, server, and health endpoint implementation.
+- **What I changed or checked:** I reviewed the implementation, ran all tests successfully (194 passed), started the server, and confirmed that `/health` returned `status: ok`.
