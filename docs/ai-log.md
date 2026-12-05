@@ -48,4 +48,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What came back:** `reserveSeats` and `releaseSeats` in both repositories, `bookingService.book` using `reserveSeats` instead of read-check-write, `cancel` using `releaseSeats`, and the oversell test. Demo before: 50 succeeded, 59 bookings for 10 seats. After: 1 succeeded, 49 `SOLD_OUT`, 10 bookings for 10 seats.
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
+Build 2
 
+Prompt 1: Build 2 implementation review
+
+- What I asked: Review the Build 2 requirements for event search, filtering, sorting, backlog acceptance criteria and automated tests.
+- What came back: The existing project contained a stable merge sort, event search and filtering functions, publishing functionality, and automated tests covering the required stories.
+- What was wrong (or "nothing"): The first test run passed all 194 tests with zero failures. No functional failure was observed during verification. I confirmed that the three S04 acceptance criteria were documented and committed them to the repository.
