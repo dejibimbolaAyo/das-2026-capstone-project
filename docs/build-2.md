@@ -35,7 +35,19 @@
   **Then** the request is rejected with `NOT_FOUND`.
 
 ### S04: As an organizer, I want to publish and unpublish an event, so that I control when it goes public
+S04: Acceptance Criteria
 
+# Given a draft event with at least one ticket tier  
+When the organizer publishes the event
+Then the event status changes to published and it appears on the public events list.
+
+#Given a draft event with no ticket tiers
+When the organizer attempts to publish it
+Then the request is rejected with "INVALID_STATE", and the event remains a draft.
+
+#Given a published event
+When the organizer unpublishes it
+Then the event status changes to draft and it disappears from the public events list.
 *Written by you, in pairs, during the Build 2 class. Add your three criteria here before you paste the AI prompt below.*
 
 ### S05: As an attendee, I want to search, filter and sort published events, so that I can find one I like
