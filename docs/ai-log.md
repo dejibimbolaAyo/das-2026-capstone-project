@@ -1,9 +1,16 @@
 # AI log
+Build 1
 
-Every time you give an AI tool a significant prompt, add an entry. Three lines each.
-"Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
+Prompt 1: Build 1 prompt (docs/build-1.md)
 
-## Build 2
+What I asked: How to open the repo in GitHub Codespaces on phone, check Node version, run the demo and run the tests for the domain core.
+
+What came back: Instructions to run node --version, npm run demo, and npm test, and explanation of events, ticket tiers, bookings with capacity rule, FIFO waitlist, and fast lookup by reference.
+
+What was wrong (or "nothing"): Nothing was wrong with the starter code. Node was v24.22.2 (above required v22.13.0). Demo worked: Ada booked 2 of 3 seats, Bayo refused for asking for 2 with SOLD_OUT. Tests: Pass 194, Fail 0. Working tree was clean, no code needed to be fixed.
+Every time you give an AI tool a significant prompt, add an entry. Three lines each. 
+"Nothing w
+## Build 2 
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
 - **What I asked:**
