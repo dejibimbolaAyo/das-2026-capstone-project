@@ -2,7 +2,12 @@
 
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
+## Build 1
 
+### Prompt 1: Build 1 domain core and benchmark review (docs/build-1.md)
+- **What I asked:** Reviewed the Build 1 domain core requirements (`errors.js`, `ids.js`, `waitlistQueue.js`, `inventory.js`), ran `npm run demo` and `npm run benchmark`, and doubled `BOOKINGS` in `scripts/benchmark-lookup.js` to compare `Array.find` ($O(n)$) vs `Map.get` ($O(1)$).
+- **What came back:** Verified the in-memory store, custom `DomainError` codes, `node:crypto` reference generator, $O(1)$ linked-list FIFO waitlist queue, and confirmed `Map.get` stays flat (~0.3–0.4 ms) while `Array.find` doubles in time as `BOOKINGS` doubles.
+- **What was wrong (or "nothing"):** Nothing in the domain logic; observed that in `offerNextOnWaitlist`, if the person at the head of the queue wants more seats than were just cancelled, the queue waits strictly FIFO rather than skipping ahead.
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
