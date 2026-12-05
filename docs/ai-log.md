@@ -1,5 +1,11 @@
-# AI log
-
+## build 1 - domain core AI log
+- **ai assistance:** chatgpt helped me understand the build 1 instruction, run demo and benchmark, and interpret their output.
+- **My work:** i ran 'npm run demo'and 'run benchmark' and reviewed the result.
+- **Review:** i checked the output against build 1 instruction.
+- **what i asked:** create the terminal-only ticketing domain core using the build 1 promt.
+- **what came back:** Domain error ID/reference helper, a FIFO waitlist queue, inventory and booking rules, a demo,  and a lookup benchmark.
+- **what was wrong:** i did not identify a failur in the demo or benchmark check.
+- **what i chamged:** increased the benchmark from 100,000 to 200,000 and to 400,000 and ran it again. 'map.get' remain much faster than 'array.fid'.
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
