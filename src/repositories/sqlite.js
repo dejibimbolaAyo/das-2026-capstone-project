@@ -107,9 +107,9 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     ),
     findBookingByReference: db.prepare('SELECT * FROM bookings WHERE reference = ?'),
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC'),
-    updateBooking: db.prepare(
+        updateBooking: db.prepare(
       `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?
-       WHERE reference = ?`,
+       WHERE reference = ? AND (? IS NULL OR status = ?)`,
     ),
   };
 
@@ -204,16 +204,19 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async listBookingsForUser(userId) {
       return sql.listBookingsForUser.all(userId).map(toBooking);
     },
-    async updateBooking(booking) {
-      sql.updateBooking.run(
-        booking.status,
-        booking.chargeId ?? null,
-        booking.paidAt ?? null,
-        booking.cancelledAt ?? null,
-        booking.reference,
-      );
-      return findBooking(booking.reference);
-    },
+    async updateBooking(booking, expectedStatus) {
+  const result = sql.updateBooking.run(
+    booking.status,
+    booking.chargeId ?? null,
+    booking.paidAt ?? null,
+    booking.cancelledAt ?? null,
+    booking.reference,
+    expectedStatus ?? null,
+    expectedStatus ?? null,
+  );
+
+  return result.changes === 1 ? findBooking(booking.reference) : null;
+},
 
     close() {
       if (db.isOpen) db.close();
