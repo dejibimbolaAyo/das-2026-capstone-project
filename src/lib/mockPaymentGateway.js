@@ -1,15 +1,3 @@
-// A pretend payment provider. No real money moves.
-//
-// It never sees a card number. In a real shop the browser sends the card to the
-// provider and gets back a token; we only ever pass that token along.
-// For the mock, the token decides the outcome:
-//   'tok_success'  -> the charge succeeds
-//   'tok_declined' -> the charge is declined
-// Any other token is treated as declined as well.
-//
-// charge() is idempotent: a second successful call with the same key returns the
-// first charge instead of charging again. A declined attempt is not remembered,
-// so the attendee can try again with another card.
 
 import { newId } from '../domain/ids.js';
 
@@ -18,11 +6,17 @@ export const DECLINED_TOKEN = 'tok_declined';
 
 export function createMockPaymentGateway({ delayMs = 0 } = {}) {
   const chargesByKey = new Map();
+  const refundsByKey = new Map();
+  const chargesById = new Map();
+
   let chargeCount = 0;
+  let refundCount = 0;
 
   return {
     async charge({ amountCents, paymentToken, idempotencyKey }) {
-      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
 
       const previous = chargesByKey.get(idempotencyKey);
       if (previous) return previous;
@@ -32,14 +26,59 @@ export function createMockPaymentGateway({ delayMs = 0 } = {}) {
       }
 
       chargeCount += 1;
-      const result = { status: 'succeeded', chargeId: `ch_${newId()}`, amountCents };
+
+      const result = {
+        status: 'succeeded',
+        chargeId: `ch_${newId()}`,
+        amountCents,
+      };
+
       chargesByKey.set(idempotencyKey, result);
+      chargesById.set(result.chargeId, result);
+
       return result;
     },
 
-    // For tests: how many times money was actually taken.
+    async refund({ chargeId, amountCents, idempotencyKey }) {
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+
+      const previous = refundsByKey.get(idempotencyKey);
+      if (previous) return previous;
+
+      if (!Number.isSafeInteger(amountCents) || amountCents < 0) {
+        throw new Error('Refund amount must be a non-negative integer in cents');
+      }
+
+      const charge = chargesById.get(chargeId);
+
+      if (!charge) {
+  throw new Error('Original charge not found');
+}
+
+if (amountCents > charge.amountCents) {
+  throw new Error('Refund cannot exceed the original charge');
+}
+      const result = {
+        status: 'succeeded',
+        refundId: `rf_${newId()}`,
+        chargeId,
+        amountCents,
+      };
+
+      refundCount += 1;
+      refundsByKey.set(idempotencyKey, result);
+
+      return result;
+    },
+
     get chargeCount() {
       return chargeCount;
+    },
+
+    get refundCount() {
+      return refundCount;
     },
   };
 }
