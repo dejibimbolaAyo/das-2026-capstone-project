@@ -1,5 +1,7 @@
-# AI log
-
+## build 1 - domain core AI log
+- **ai assistance:** chatgpt helped me understand the build 1 instruction, run demo and benchmark, and interpret their output.
+- **My work:** i ran 'npm run demo'and 'run benchmark' and reviewed the result.
+- **Review:** i checked the output against build 1 instruction.
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
