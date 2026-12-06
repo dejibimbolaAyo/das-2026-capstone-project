@@ -1,5 +1,5 @@
 import * as api from '../api.js';
-import { el, clear, formatMoney, formatDate } from '../ui.js';
+import { el, clear, eventImage, formatMoney, formatDate } from '../ui.js';
 
 const form = document.querySelector('#filters');
 const list = document.querySelector('#events');
@@ -21,7 +21,8 @@ function readFilters() {
 function card(event) {
   const prices = event.tiers.map((t) => t.priceCents);
   const left = event.tiers.reduce((sum, t) => sum + t.seatsLeft, 0);
-  return el('li', { class: 'card' }, [
+  return el('li', { class: 'card event-card' }, [
+    eventImage(event),
     el('h2', {}, [el('a', { href: `/event?id=${encodeURIComponent(event.id)}`, text: event.title })]),
     el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
     el('p', { class: 'meta', text: formatDate(event.startsAt) }),

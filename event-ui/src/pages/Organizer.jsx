@@ -4,7 +4,7 @@ import { addTier, createEvent, listMyEvents, publishEvent, unpublishEvent } from
 import { formatDate, formatMoney, parseMoneyToCents } from '../lib/format.js';
 
 function NewEventForm({ onCreated }) {
-  const [form, setForm] = useState({ title: '', city: '', venue: '', startsAt: '' });
+  const [form, setForm] = useState({ title: '', city: '', venue: '', startsAt: '', imageUrl: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
@@ -16,7 +16,7 @@ function NewEventForm({ onCreated }) {
     try {
       // <input type="datetime-local"> gives local time with no zone. The API wants an exact instant.
       await createEvent({ ...form, startsAt: new Date(form.startsAt).toISOString() });
-      setForm({ title: '', city: '', venue: '', startsAt: '' });
+      setForm({ title: '', city: '', venue: '', startsAt: '', imageUrl: '' });
       onCreated();
     } catch (err) {
       setError(err.message);
@@ -46,6 +46,7 @@ function NewEventForm({ onCreated }) {
             sx={{ flex: 1 }}
           />
         </Stack>
+        <TextField label="Image URL" type="url" value={form.imageUrl} onChange={set('imageUrl')} />
         {error && <Alert severity="error">{error}</Alert>}
         <Button type="submit" variant="contained" disabled={busy} sx={{ alignSelf: 'flex-start' }}>
           {busy ? 'Saving…' : 'Create draft'}

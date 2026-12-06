@@ -10,6 +10,8 @@ export const mockEvents = [
   {
     id: 'evt-lagos-tech',
     title: 'Lagos Tech Meetup',
+    category: 'conference',
+    imageUrl: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80',
     city: 'Lagos',
     venue: 'Landmark Centre',
     startsAt: '2026-12-05T17:00:00Z',
@@ -19,6 +21,8 @@ export const mockEvents = [
   {
     id: 'evt-abuja-jazz',
     title: 'Abuja Jazz Night',
+    category: 'concert',
+    imageUrl: 'https://images.unsplash.com/photo-1415201364774-f6f0bb35f28f?w=800&q=80',
     city: 'Abuja',
     venue: 'Transcorp Hilton',
     startsAt: '2026-12-12T19:00:00Z',
@@ -28,6 +32,8 @@ export const mockEvents = [
   {
     id: 'evt-ibadan-food',
     title: 'Ibadan Food Fair',
+    category: 'food',
+    imageUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80',
     city: 'Ibadan',
     venue: 'Cultural Centre Mokola',
     startsAt: '2026-12-19T10:00:00Z',
@@ -37,6 +43,8 @@ export const mockEvents = [
   {
     id: 'evt-lagos-comedy',
     title: 'Lagos Comedy Night',
+    category: 'comedy',
+    imageUrl: 'https://images.unsplash.com/photo-1585699324551-f6c309eedeca?w=800&q=80',
     city: 'Lagos',
     venue: 'Muson Centre',
     startsAt: '2026-12-26T18:30:00Z',
@@ -46,6 +54,8 @@ export const mockEvents = [
   {
     id: 'evt-pharcyde-sold-out',
     title: 'Sold Out Live Concert',
+    category: 'concert',
+    imageUrl: 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800&q=80',
     city: 'Port Harcourt',
     venue: 'Hotel Presidential',
     startsAt: '2027-01-09T20:00:00Z',
