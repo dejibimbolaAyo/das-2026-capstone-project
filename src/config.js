@@ -16,3 +16,12 @@ export const DATABASE_PATH = process.env.DATABASE_PATH || DEFAULT_DATABASE_PATH;
 // server makes a random one each time it starts, so everyone is logged out on
 // a restart.
 export const AUTH_SECRET = process.env.AUTH_SECRET || undefined;
+
+// How long an unpaid booking holds its seats before it expires.
+export const HOLD_MINUTES = 10;
+
+// How long a waitlist offer holds freed seats before they pass to the next person.
+export const OFFER_MINUTES = 30;
+
+// How often the server looks for expired holds and offers.
+export const MAINTENANCE_INTERVAL_SECONDS = 30;

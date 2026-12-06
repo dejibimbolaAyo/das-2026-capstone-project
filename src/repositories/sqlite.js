@@ -58,6 +58,21 @@ const toBooking = (row) =>
     createdAt: row.created_at,
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
+    refundCents: row.refund_cents,
+    expiredAt: row.expired_at,
+  });
+
+const toWaitlistEntry = (row) =>
+  row &&
+  withoutNulls({
+    id: row.id,
+    tierId: row.tier_id,
+    userId: row.user_id,
+    quantity: row.quantity,
+    status: row.status,
+    createdAt: row.created_at,
+    offeredAt: row.offered_at,
+    offerExpiresAt: row.offer_expires_at,
   });
 
 export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
@@ -102,20 +117,46 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
 
     insertBooking: db.prepare(
       `INSERT INTO bookings (id, reference, user_id, event_id, tier_id, quantity, amount_cents,
-                             status, charge_id, created_at, paid_at, cancelled_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             status, charge_id, created_at, paid_at, cancelled_at, refund_cents, expired_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     findBookingByReference: db.prepare('SELECT * FROM bookings WHERE reference = ?'),
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC'),
-    updateBooking: db.prepare(
-      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?
-       WHERE reference = ?`,
+    listPendingBookingsCreatedAtOrBefore: db.prepare(
+      "SELECT * FROM bookings WHERE status = 'pending' AND created_at <= ? ORDER BY created_at, rowid",
+    ),
+    // Compare-and-set: the row changes only if it still has the status the
+    // caller read. Two requests racing to move the same booking cannot both win.
+    transitionBooking: db.prepare(
+      `UPDATE bookings
+       SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?, expired_at = ?
+       WHERE reference = ? AND status = ?`,
+    ),
+
+    // A conflict on the one-active-entry index means the person is already in line.
+    insertWaitlistEntry: db.prepare(
+      `INSERT INTO waitlist_entries (id, tier_id, user_id, quantity, status, created_at, offered_at, offer_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT DO NOTHING`,
+    ),
+    findWaitlistEntry: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
+    listWaitlistForUser: db.prepare('SELECT * FROM waitlist_entries WHERE user_id = ? ORDER BY rowid DESC'),
+    findFirstWaitingEntry: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE tier_id = ? AND status = 'waiting' ORDER BY rowid LIMIT 1",
+    ),
+    listOffersExpiringAtOrBefore: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE status = 'offered' AND offer_expires_at <= ? ORDER BY rowid",
+    ),
+    transitionWaitlistEntry: db.prepare(
+      `UPDATE waitlist_entries SET status = ?, offered_at = ?, offer_expires_at = ?
+       WHERE id = ? AND status = ?`,
     ),
   };
 
   const findEvent = (id) => toEvent(sql.findEvent.get(id));
   const findTier = (id) => toTier(sql.findTier.get(id));
   const findBooking = (reference) => toBooking(sql.findBookingByReference.get(reference));
+  const findWaitlistEntry = (id) => toWaitlistEntry(sql.findWaitlistEntry.get(id));
 
   return {
     async insertUser(user) {
@@ -195,6 +236,8 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.createdAt,
         booking.paidAt ?? null,
         booking.cancelledAt ?? null,
+        booking.refundCents ?? null,
+        booking.expiredAt ?? null,
       );
       return findBooking(booking.reference);
     },
@@ -204,15 +247,61 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async listBookingsForUser(userId) {
       return sql.listBookingsForUser.all(userId).map(toBooking);
     },
-    async updateBooking(booking) {
-      sql.updateBooking.run(
+    async listPendingBookingsCreatedAtOrBefore(cutoff) {
+      return sql.listPendingBookingsCreatedAtOrBefore.all(cutoff).map(toBooking);
+    },
+    // The updated booking, or undefined if it no longer had status `fromStatus`.
+    async transitionBooking(fromStatus, booking) {
+      const result = sql.transitionBooking.run(
         booking.status,
         booking.chargeId ?? null,
         booking.paidAt ?? null,
         booking.cancelledAt ?? null,
+        booking.refundCents ?? null,
+        booking.expiredAt ?? null,
         booking.reference,
+        fromStatus,
       );
-      return findBooking(booking.reference);
+      return result.changes === 1 ? findBooking(booking.reference) : undefined;
+    },
+
+    // The entry, or undefined if the person already has a place in line for this tier.
+    async insertWaitlistEntry(entry) {
+      sql.ensureUser.run(entry.userId);
+      const result = sql.insertWaitlistEntry.run(
+        entry.id,
+        entry.tierId,
+        entry.userId,
+        entry.quantity,
+        entry.status,
+        entry.createdAt,
+        entry.offeredAt ?? null,
+        entry.offerExpiresAt ?? null,
+      );
+      return result.changes === 1 ? findWaitlistEntry(entry.id) : undefined;
+    },
+    async findWaitlistEntry(id) {
+      return findWaitlistEntry(id);
+    },
+    async listWaitlistForUser(userId) {
+      return sql.listWaitlistForUser.all(userId).map(toWaitlistEntry);
+    },
+    async findFirstWaitingEntry(tierId) {
+      return toWaitlistEntry(sql.findFirstWaitingEntry.get(tierId));
+    },
+    async listOffersExpiringAtOrBefore(cutoff) {
+      return sql.listOffersExpiringAtOrBefore.all(cutoff).map(toWaitlistEntry);
+    },
+    // Compare-and-set, like transitionBooking.
+    async transitionWaitlistEntry(fromStatus, entry) {
+      const result = sql.transitionWaitlistEntry.run(
+        entry.status,
+        entry.offeredAt ?? null,
+        entry.offerExpiresAt ?? null,
+        entry.id,
+        fromStatus,
+      );
+      return result.changes === 1 ? findWaitlistEntry(entry.id) : undefined;
     },
 
     close() {

@@ -13,6 +13,8 @@ export function createMemoryRepository() {
   const events = new Map(); // eventId -> event
   const tiers = new Map(); // tierId -> tier
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
+  const waitlist = new Map(); // entryId -> waitlist entry, in the order people joined
+  const ACTIVE_ENTRY = new Set(['waiting', 'offered']);
 
   return {
     async insertUser(user) {
@@ -89,9 +91,47 @@ export function createMemoryRepository() {
       // Newest first, the same order as sqlite.js.
       return [...bookings.values()].filter((booking) => booking.userId === userId).reverse().map(copy);
     },
-    async updateBooking(booking) {
+    async listPendingBookingsCreatedAtOrBefore(cutoff) {
+      return [...bookings.values()]
+        .filter((booking) => booking.status === 'pending' && booking.createdAt <= cutoff)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map(copy);
+    },
+    // The same contract as sqlite.js: change the booking only if it still has
+    // the status the caller read. No `await` between the check and the change.
+    async transitionBooking(fromStatus, booking) {
+      if (bookings.get(booking.reference)?.status !== fromStatus) return undefined;
       bookings.set(booking.reference, copy(booking));
       return copy(booking);
+    },
+
+    async insertWaitlistEntry(entry) {
+      const alreadyInLine = [...waitlist.values()].some(
+        (existing) =>
+          existing.tierId === entry.tierId && existing.userId === entry.userId && ACTIVE_ENTRY.has(existing.status),
+      );
+      if (alreadyInLine) return undefined;
+      waitlist.set(entry.id, copy(entry));
+      return copy(entry);
+    },
+    async findWaitlistEntry(id) {
+      return copy(waitlist.get(id));
+    },
+    async listWaitlistForUser(userId) {
+      return [...waitlist.values()].filter((entry) => entry.userId === userId).reverse().map(copy);
+    },
+    async findFirstWaitingEntry(tierId) {
+      return copy([...waitlist.values()].find((entry) => entry.tierId === tierId && entry.status === 'waiting'));
+    },
+    async listOffersExpiringAtOrBefore(cutoff) {
+      return [...waitlist.values()]
+        .filter((entry) => entry.status === 'offered' && entry.offerExpiresAt <= cutoff)
+        .map(copy);
+    },
+    async transitionWaitlistEntry(fromStatus, entry) {
+      if (waitlist.get(entry.id)?.status !== fromStatus) return undefined;
+      waitlist.set(entry.id, copy(entry));
+      return copy(entry);
     },
 
     close() {},
