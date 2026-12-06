@@ -44,3 +44,27 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+---
+
+### My Build 4 - Add `unpublishEvent` + tests
+
+**What I asked:**
+Add an `unpublishEvent` function that takes a published event back to `draft`, and add tests for it. Drafts should be hidden from the public list unless asked for.
+
+**What came back:**
+- PR #60: `unpublishEvent` in `src/domain/inventory.js`
+- PR #61: Tests in `test/inventory.test.js`
+    - Publish -> `published`
+    - Unpublish -> back to `draft`
+    - Drafts hidden from `listEventSummaries` unless `publishedOnly: false`
+
+**What was wrong:**
+Nothing with the code. What I got wrong at first was GitHub:
+- I thought "Public repo" meant I could press Merge myself.
+- I thought "Close pull request" meant merge. It doesn't - it closes without merging.
+- I learned only the owner can merge, and PR #61 depends on PR #60, so #60 must merge first.
+
+**What I changed:**
+Split the work into two PRs so the owner can merge in order:
+1. PR #60 - function first
+2. PR #61 - tests second
