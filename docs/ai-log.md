@@ -74,3 +74,6 @@ Nothing with the code. What I got wrong at first was GitHub:
 Split the work into two PRs so the owner can merge in order:
 1. PR #60 - function first
 2. PR #61 - tests second
+
+
+My verification (6 Dec 2026, Isaac): I re-ran the mutation test myself via Codespace AI — without fix: 190/194 passed, oversell failed with 50 successes. With atomic fix restored: 194/194 passed. Demo: 1 success, 49 SOLD_OUT.
