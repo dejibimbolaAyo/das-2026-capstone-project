@@ -52,3 +52,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What came back:** `src/lib/auth.js`, `src/services/authService.js`, `users` table in SQLite/memory repositories, Bearer token middleware in `src/http/routes.js`, updated `public/index.html` and `public/app.js`, and `test/auth.test.js`.
 - **What was wrong (or "nothing"):** A small syntax mismatch when adding `listMyBookings` to `bookingService.js` (function declaration style vs object method) and a plural filename typo (`authServices.js`).
 - **What I changed:** Fixed the syntax in `bookingService.js`, renamed the service file to `authService.js`, and verified all 139 tests pass.
+
+
+## Build 8 — Refunds, Waitlist, Expiry, and Test Suite
+- Added time-based refund policy (`src/domain/refundPolicy.js`: 100% at 7+ days, 50% at 24h–7 days, 0% under 24h) and `refund()` support in `src/lib/mockPaymentGateway.js`.
+- Added the `waitlist` table to `src/db/schema.sql` and waitlist/expiry repository methods to both `memory.js` and `sqlite.js`.
+- Implemented refund processing, waitlist joining/offering/claiming, and stale pending-booking/offer expiry in `src/services/bookingService.js` and exposed them in `src/http/routes.js`.
+- Added `test/build8.test.js` covering refund boundaries, waitlist handoff, and booking expiry (142/142 passing).

@@ -107,4 +107,36 @@ export function registerRoutes(router, { authService, eventService, bookingServi
     const user = authFrom(req);
     return { body: await bookingService.cancel(user.id, params.reference) };
   });
+
+  /// ---- Build 8: Refunds, Waitlist, and Expiry ----
+  router.post('/api/bookings/:reference/refund', async ({ req, params }) => {
+    const user = authFrom(req);
+    return { body: await bookingService.refund(user.id, params.reference) };
+  });
+
+  router.post('/api/tiers/:tierId/waitlist', async ({ req, params }) => {
+    const user = authFrom(req);
+    return { status: 201, body: await bookingService.joinWaitlist(user.id, params.tierId) };
+  });
+
+  router.get('/api/waitlist', async ({ req }) => {
+    const user = authFrom(req);
+    return { body: { entries: await bookingService.listMyWaitlist(user.id) } };
+  });
+
+  router.post('/api/waitlist/:id/claim', async ({ req, params }) => {
+    const user = authFrom(req);
+    return { status: 201, body: await bookingService.claimWaitlist(user.id, params.id) };
+  });
+
+  router.post('/api/admin/expire', async ({ req, body }) => {
+    authFrom(req);
+    const input = body ? asObject(body) : {};
+    return {
+      body: await bookingService.expireStale({
+        now: input.now ? new Date(input.now) : new Date(),
+        pendingTtlMinutes: input.pendingTtlMinutes ?? 15,
+      }),
+    };
+  });
 }

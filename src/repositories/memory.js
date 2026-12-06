@@ -9,6 +9,7 @@ export function createMemoryRepository() {
   const tiers = new Map(); // id -> tier
   const bookings = new Map(); // reference -> booking (a Map: O(1) lookup)
   const users = new Map();
+  const waitlist = [];
 
   return {
     async insertEvent(event) {
@@ -92,5 +93,37 @@ export function createMemoryRepository() {
         .filter((b) => b.userId === userId)
         .map((b) => ({ ...b }));
     },
-    };
+    async listAllBookings() {
+        return [...bookings.values()].map((b) => ({ ...b }));
+    },
+
+    async addWaitlistEntry(entry) {
+        waitlist.push({ ...entry });
+        return { ...entry };
+    },
+
+    async getWaitlistEntry(id) {
+        const found = waitlist.find((w) => w.id === id);
+        return found ? { ...found } : null;
+    },
+
+    async listWaitlistByTier(tierId) {
+        return waitlist.filter((w) => w.tierId === tierId).map((w) => ({ ...w }));
+    },
+
+    async listWaitlistByUser(userId) {
+        return waitlist.filter((w) => w.userId === userId).map((w) => ({ ...w }));
+    },
+
+    async listAllWaitlist() {
+        return waitlist.map((w) => ({ ...w }));
+    },
+
+    async updateWaitlistEntry(id, patch) {
+        const idx = waitlist.findIndex((w) => w.id === id);
+        if (idx === -1) return null;
+        waitlist[idx] = { ...waitlist[idx], ...patch };
+        return { ...waitlist[idx] };
+    },
+};
 }

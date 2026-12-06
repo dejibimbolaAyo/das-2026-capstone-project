@@ -1,18 +1,14 @@
-// Build 4: a pretend payment provider.
-// It only ever sees a payment TOKEN, never a card number. Real card numbers must
-// never reach our server, our logs or our database.
-//   "tok_declined"  -> the card is declined
-//   any other "tok_..." -> the payment succeeds
-
 import { DomainError } from '../domain/errors.js';
 
 const TOKEN_FORMAT = /^tok_[a-z0-9_]+$/;
 
 export function createMockPaymentGateway() {
-  const charges = []; // a record of every attempt, so tests can count them
+  const charges = [];
+  const refunds = [];
 
   return {
     charges,
+    refunds,
     async charge({ amountCents, reference, token = 'tok_success' }) {
       if (typeof token !== 'string' || !TOKEN_FORMAT.test(token)) {
         throw new DomainError(
@@ -25,6 +21,12 @@ export function createMockPaymentGateway() {
       return approved
         ? { approved: true, chargeId: `ch_${charges.length}` }
         : { approved: false, reason: 'card_declined' };
+    },
+
+    async refund({ amountCents, reference, chargeId }) {
+      const refundId = `re_${refunds.length + 1}`;
+      refunds.push({ refundId, amountCents, reference, chargeId });
+      return { refunded: true, refundId, amountCents };
     },
   };
 }

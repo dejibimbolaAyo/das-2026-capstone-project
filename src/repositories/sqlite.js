@@ -179,6 +179,88 @@ export function createSqliteRepository(db) {
         createdAt: r.created_at,
       }));
     },
+    async listAllBookings() {
+      const rows = db.prepare('SELECT * FROM bookings').all();
+      return rows.map((r) => ({
+        reference: r.reference,
+        userId: r.user_id,
+        tierId: r.tier_id,
+        quantity: r.quantity,
+        amountCents: r.amount_cents,
+        status: r.status,
+        paymentId: r.payment_id ?? undefined,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async addWaitlistEntry(entry) {
+      db.prepare(
+        `INSERT INTO waitlist (id, tier_id, user_id, status, offer_expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(entry.id, entry.tierId, entry.userId, entry.status, entry.offerExpiresAt ?? null, entry.createdAt);
+      return { ...entry };
+    },
+
+    async getWaitlistEntry(id) {
+      const r = db.prepare('SELECT * FROM waitlist WHERE id = ?').get(id);
+      if (!r) return null;
+      return {
+        id: r.id,
+        tierId: r.tier_id,
+        userId: r.user_id,
+        status: r.status,
+        offerExpiresAt: r.offer_expires_at ?? undefined,
+        createdAt: r.created_at,
+      };
+    },
+
+    async listWaitlistByTier(tierId) {
+      const rows = db.prepare('SELECT * FROM waitlist WHERE tier_id = ? ORDER BY created_at ASC').all(tierId);
+      return rows.map((r) => ({
+        id: r.id,
+        tierId: r.tier_id,
+        userId: r.user_id,
+        status: r.status,
+        offerExpiresAt: r.offer_expires_at ?? undefined,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async listWaitlistByUser(userId) {
+      const rows = db.prepare('SELECT * FROM waitlist WHERE user_id = ? ORDER BY created_at DESC').all(userId);
+      return rows.map((r) => ({
+        id: r.id,
+        tierId: r.tier_id,
+        userId: r.user_id,
+        status: r.status,
+        offerExpiresAt: r.offer_expires_at ?? undefined,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async listAllWaitlist() {
+      const rows = db.prepare('SELECT * FROM waitlist ORDER BY created_at ASC').all();
+      return rows.map((r) => ({
+        id: r.id,
+        tierId: r.tier_id,
+        userId: r.user_id,
+        status: r.status,
+        offerExpiresAt: r.offer_expires_at ?? undefined,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async updateWaitlistEntry(id, patch) {
+      const cur = await this.getWaitlistEntry(id);
+      if (!cur) return null;
+      const next = { ...cur, ...patch };
+      db.prepare('UPDATE waitlist SET status = ?, offer_expires_at = ? WHERE id = ?').run(
+        next.status,
+        next.offerExpiresAt ?? null,
+        id,
+      );
+      return next;
+    },
   };
 }
 
