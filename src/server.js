@@ -1,6 +1,7 @@
 // Build 3: start the server with `npm start`.
 
 import { loadConfig } from './config.js';
+import { createRoutes } from './compose.js';
 import { createServer } from './http/app.js';
 
 let config;
@@ -11,7 +12,7 @@ try {
   process.exit(1);
 }
 
-const server = createServer({ publicDir: config.publicDir });
+const server = createServer({ publicDir: config.publicDir, routes: createRoutes() });
 
 server.listen(config.port, () => {
   console.log(`Event Ticketing server running at http://localhost:${server.address().port}`);

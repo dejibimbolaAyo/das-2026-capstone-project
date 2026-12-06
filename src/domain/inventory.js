@@ -5,6 +5,7 @@
 import { newId, referenceCode } from './ids.js';
 import { Queue } from './waitlistQueue.js';
 import { DomainError } from './errors.js';
+import { requireText, requireWholeNumber } from './validation.js';
 
 export const MAX_TICKETS_PER_BOOKING = 10;
 
@@ -21,19 +22,6 @@ export function createStore() {
   };
 }
 
-function requireText(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new DomainError('VALIDATION', `${field} is required`);
-  }
-  return value.trim();
-}
-
-function requireWholeNumber(value, field, min) {
-  if (!Number.isInteger(value) || value < min) {
-    throw new DomainError('VALIDATION', `${field} must be a whole number of at least ${min}`);
-  }
-  return value;
-}
 
 function getTier(store, tierId) {
   const tier = store.tiers.get(tierId);

@@ -1,0 +1,62 @@
+// Build 4: the data layer, held in memory.
+// Every method is async, so the services will not notice when Build 5 swaps this
+// for SQLite. A repository only saves and loads: it makes NO business decisions.
+// It hands out COPIES, so nobody can change stored data by accident.
+
+const copy = (value) => (value === undefined ? undefined : structuredClone(value));
+
+export function createMemoryRepository() {
+  const events = new Map(); // id -> event
+  const tiers = new Map(); // id -> tier
+  const bookings = new Map(); // reference -> booking (a Map: O(1) lookup)
+
+  return {
+    async insertEvent(event) {
+      events.set(event.id, copy(event));
+      return copy(event);
+    },
+    async getEvent(id) {
+      return copy(events.get(id));
+    },
+    async updateEvent(id, patch) {
+      const current = events.get(id);
+      if (!current) return undefined;
+      Object.assign(current, patch);
+      return copy(current);
+    },
+    async listEvents() {
+      return [...events.values()].map(copy);
+    },
+
+    async insertTier(tier) {
+      tiers.set(tier.id, copy(tier));
+      return copy(tier);
+    },
+    async getTier(id) {
+      return copy(tiers.get(id));
+    },
+    async updateTier(id, patch) {
+      const current = tiers.get(id);
+      if (!current) return undefined;
+      Object.assign(current, patch);
+      return copy(current);
+    },
+    async listTiersByEvent(eventId) {
+      return [...tiers.values()].filter((tier) => tier.eventId === eventId).map(copy);
+    },
+
+    async insertBooking(booking) {
+      bookings.set(booking.reference, copy(booking));
+      return copy(booking);
+    },
+    async getBookingByReference(reference) {
+      return copy(bookings.get(reference));
+    },
+    async updateBooking(reference, patch) {
+      const current = bookings.get(reference);
+      if (!current) return undefined;
+      Object.assign(current, patch);
+      return copy(current);
+    },
+  };
+}
