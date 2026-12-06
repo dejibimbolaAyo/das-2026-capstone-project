@@ -44,3 +44,23 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+
+
+## Build 8
+
+### Prompt 1: refunds, expiry and the waitlist, backend only (docs/build-8.md)
+- **What I asked:** Read README.md, docs/user-stories.md, docs/build-8.md, src/ and test/, and give me an implementation plan first. Then implement Build 8 in the backend only (no React/UI changes): a refund policy based on time to the event, cancelling and refunding paid bookings with seats released exactly once, unpaid bookings that expire, a waitlist with timed offers, and tests for every rule. Follow real payment flows even though the gateway is fake, keep the code clean with comments only where needed, and do not invent rules the instructions do not give.
+- **What came back:** `src/lib/clock.js`, `src/domain/refundPolicy.js` (100% at 7+ days, 50% at 2+ days, else 0, floored to whole cents), `src/services/seatService.js` and `waitlistService.js`, `src/jobs/maintenance.js` (run on a timer by the server), a refund on the mock gateway, a compare-and-set `transitionBooking` in both repositories, a `waitlist_entries` table, new routes (`GET /api/bookings/:ref/refund`, `POST/GET /api/waitlist`, `POST /api/waitlist/:id/accept`), OpenAPI and docs updates, and tests for each rule that run against both the SQLite and in-memory repositories.
+- **What was wrong (or "nothing"):**
+  - The first plan included React UI work and a made-up 15-minute offer time. The UI is not my part of the project, and docs/build-8.md gives no times for the hold or the offer. I told the AI to follow the instructions and not invent rules. The values are now named settings in `src/config.js`: 10 minutes to pay (matches what the frontend already assumes) and 30 minutes for an offer, based on how ticketing sites usually work. I still need to confirm them with my instructor.
+  - The Build 4 `cancel()` and `pay()` read the booking and then overwrote its status. Two cancels at the same moment could both release the seats, and a payment that finished just after the expiry job could turn a cancelled booking back into `paid` with the seat already resold. Both now use one atomic compare-and-set (`UPDATE ... WHERE status = ?`), and a payment that loses that race is refunded.
+  - `BOOKING_EXPIRED` could not work as first designed: an expired booking is stored as `cancelled`, which looks the same as one the user cancelled. I added an `expired_at` column so the two can be told apart.
+  - An existing test asserted "paid bookings cannot be cancelled yet". Build 8 reverses that rule, so I replaced it. The new refund tests use a clock I control, because the old tests use a fixed event date that would break once the date passes.
+  - Two of the new waitlist tests were wrong at first because of the test setup (an unpaid booking in the setup also expired, and a payment in the setup counted as a charge). The code was right, so I fixed the tests.
+  - I checked that the concurrency tests actually catch the bug: with the compare-and-set removed, they failed on both repositories, and they pass again with it restored.
+- **Rules I was unsure about:**
+  - Booking status when a paid cancel refunds 0%: I used `cancelled` (and `refunded` only when money goes back).
+  - The waitlist is strict first-in-first-out: if the first person wants more seats than are free, nobody behind them jumps ahead.
+  - Accepting an offer creates a normal unpaid booking and does not charge automatically, so the person pays through the usual pay endpoint.
+  - Joining the waitlist for more seats than the tier will ever have is rejected, otherwise that person would block the line forever.
+  - The timings above (10 minutes to pay, 30 minutes for an offer, and checking every 30 seconds).
