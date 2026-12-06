@@ -30,6 +30,12 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What was wrong (or "nothing"):** In the Build 3 code, every DomainError came back as 400, so `SOLD_OUT` and `NOT_FOUND` would have had the wrong status; added one code-to-status map in `app.js`. The validation helpers lived privately inside `inventory.js`, so reusing them meant moving them to `src/domain/validation.js` rather than copying. Known gap left on purpose: two bookings at the same moment can both take the last seat (Build 5). *(My own review: add what you find when you read the code.)*
 - **Rules I was unsure about:** whether `venue` is required (kept optional, as in Build 2); whether a stranger paying someone else's booking should get 403 or 404 (chose 403 `FORBIDDEN`); added `unpublish`, `GET /api/events/:id` and `GET /api/bookings/:reference`, which the prompt did not list but S04 and the curl examples need.
 
+### Prompt 2: compatibility review
+- **What I asked:** Complete the Build 4 API using the repository's existing later-build code, while making `x-user-id` the caller identity required through Build 6.
+- **What came back:** Existing memory and booking/event services were reusable; the remaining issue was that route guards only accepted Bearer tokens.
+- **What was wrong (or "nothing"):** Added `x-user-id` handling to the guards, kept Bearer token support for Build 7 and later, made the server's default repository memory-backed, and updated the API-level tests to use the Build 4 header. The complete test suite passed.
+- **Rules I was unsure about:** No additional Build 4 rules were uncertain; organizer and attendee role enforcement remains a later-build concern, while the `x-user-id` path intentionally bypasses role checks.
+
 ## Build 5
 
 ### Prompt 1: move to SQLite and reproduce the problem (docs/build-5.md)
