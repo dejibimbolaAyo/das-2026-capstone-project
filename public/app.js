@@ -13,7 +13,7 @@ function showToast(message, isError = false) {
   el.textContent = message;
   el.className = `toast ${isError ? 'error' : ''}`;
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.add('hidden'), 5000);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 4500);
 }
 
 async function api(path, options = {}) {
@@ -32,15 +32,33 @@ async function api(path, options = {}) {
   return data;
 }
 
-// ---- Tabs ----
-document.querySelectorAll('.tab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
-    document.querySelectorAll('.panel').forEach((p) => p.classList.add('hidden'));
-    btn.classList.add('active');
-    $(`tab-${btn.dataset.tab}`).classList.remove('hidden');
-    if (btn.dataset.tab === 'browse') loadEvents();
+// ---- Navigation Tabs ----
+function switchTab(tabName) {
+  document.querySelectorAll('.nav-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tabName);
   });
+  document.querySelectorAll('.tab-panel').forEach((p) => {
+    p.classList.toggle('hidden', p.id !== `tab-${tabName}`);
+  });
+  if (tabName === 'browse') loadEvents($('cityFilter').value.trim());
+}
+
+document.querySelectorAll('.nav-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+$('brandHome').addEventListener('click', (e) => {
+  e.preventDefault();
+  switchTab('browse');
+});
+
+// ---- Modal ----
+function closeModal() {
+  $('ticketModal').classList.add('hidden');
+}
+$('closeModalBtn').addEventListener('click', closeModal);
+$('ticketModal').addEventListener('click', (e) => {
+  if (e.target === $('ticketModal')) closeModal();
 });
 
 // ---- Tab 1: Browse & Book ----
@@ -48,21 +66,38 @@ async function loadEvents(city = '') {
   const qs = city ? `?city=${encodeURIComponent(city)}` : '';
   try {
     const { events } = await api(`/api/events${qs}`);
+    $('eventCount').textContent = `${events.length} event${events.length === 1 ? '' : 's'}`;
     const list = $('eventsList');
+
     if (!events.length) {
-      list.innerHTML = `<p class="hint">No published events found. Seed the DB or create &amp; publish one in Organizer Studio.</p>`;
+      list.innerHTML = `<div class="surface-card"><p class="muted" style="margin:0">No published events found. Try clearing the search or create &amp; publish one in <strong>Create Event</strong>.</p></div>`;
       return;
     }
+
     list.innerHTML = events
-      .map(
-        (ev) => `
-        <div class="card">
-          <span class="badge ${ev.status}">${ev.status}</span>
-          <h3>${ev.title}</h3>
-          <p class="hint">${ev.city} • ${ev.venue || 'TBA'}<br>${new Date(ev.startsAt).toLocaleString()}</p>
-          <button onclick="openEvent('${ev.id}')">View Tickets</button>
-        </div>`,
-      )
+      .map((ev) => {
+        const d = new Date(ev.startsAt);
+        const month = d.toLocaleString(undefined, { month: 'short' });
+        const day = d.getDate();
+        return `
+          <article class="event-card">
+            <div class="event-cover">
+              <div class="date-chip">
+                <span class="month">${month}</span>
+                <span class="day">${day}</span>
+              </div>
+              <span class="badge">${ev.status}</span>
+            </div>
+            <div class="event-body">
+              <h3>${ev.title}</h3>
+              <p class="event-meta">
+                ${ev.city} &bull; ${ev.venue || 'Venue TBA'}<br />
+                ${d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+              </p>
+              <button class="btn-primary" onclick="openEvent('${ev.id}')">Get Tickets</button>
+            </div>
+          </article>`;
+      })
       .join('');
   } catch (err) {
     showToast(err.message, true);
@@ -73,12 +108,12 @@ window.openEvent = async function openEvent(eventId) {
   try {
     const ev = await api(`/api/events/${eventId}`);
     const tiers = ev.tiers || [];
-    const detail = $('eventDetail');
-    detail.classList.remove('hidden');
-    detail.innerHTML = `
-      <h2>${ev.title}</h2>
-      <p class="hint">${ev.city} • ${ev.venue} • ${new Date(ev.startsAt).toLocaleString()}</p>
-      <h3>Ticket Tiers</h3>
+    $('eventDetail').innerHTML = `
+      <h2 style="margin:0 0 0.25rem">${ev.title}</h2>
+      <p class="muted" style="margin:0 0 1.25rem">
+        ${ev.city} &bull; ${ev.venue} &bull; ${new Date(ev.startsAt).toLocaleString()}
+      </p>
+      <h3 style="margin:0 0 0.5rem;font-size:1rem">Select Tickets</h3>
       ${
         tiers.length
           ? tiers
@@ -87,22 +122,22 @@ window.openEvent = async function openEvent(eventId) {
                 return `
                   <div class="tier-row">
                     <div>
-                      <strong>${t.name}</strong> — ${formatMoney(t.priceCents)}<br>
-                      <span class="hint">${left} of ${t.capacity} seats left</span>
+                      <strong>${t.name}</strong> &mdash; <span style="color:var(--primary);font-weight:700">${formatMoney(t.priceCents)}</span><br />
+                      <span class="muted" style="font-size:0.84rem">${left} of ${t.capacity} seats available</span>
                     </div>
                     <div class="inline-form">
-                      <input id="qty-${t.id}" type="number" min="1" max="${Math.min(10, Math.max(1, left))}" value="1" style="width:70px" />
-                      <button ${left === 0 ? 'disabled' : ''} onclick="bookTier('${t.id}')">
-                        ${left === 0 ? 'Sold Out' : 'Book'}
+                      <input id="qty-${t.id}" type="number" min="1" max="${Math.min(10, Math.max(1, left))}" value="1" style="width:68px;padding:0.5rem;border:1px solid var(--border);border-radius:8px" />
+                      <button class="btn-primary" ${left === 0 ? 'disabled' : ''} onclick="bookTier('${t.id}')">
+                        ${left === 0 ? 'Sold Out' : 'Reserve'}
                       </button>
                     </div>
                   </div>`;
               })
               .join('')
-          : '<p class="hint">No ticket tiers added yet.</p>'
+          : '<p class="muted">No ticket tiers available for this event yet.</p>'
       }
     `;
-    detail.scrollIntoView({ behavior: 'smooth' });
+    $('ticketModal').classList.remove('hidden');
   } catch (err) {
     showToast(err.message, true);
   }
@@ -115,9 +150,10 @@ window.bookTier = async function bookTier(tierId) {
       method: 'POST',
       body: JSON.stringify({ tierId, quantity }),
     });
-    showToast(`Booked! Reference: ${booking.reference}`);
+    closeModal();
+    showToast(`Seats reserved! Reference: ${booking.reference}`);
     $('refInput').value = booking.reference;
-    document.querySelector('[data-tab="booking"]').click();
+    switchTab('booking');
     renderBooking(booking);
   } catch (err) {
     showToast(err.message, true);
@@ -139,22 +175,26 @@ function renderBooking(b) {
   const box = $('bookingResult');
   box.classList.remove('hidden');
   box.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <h2>Booking ${b.reference}</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem">
+      <h2 style="margin:0">Booking ${b.reference}</h2>
       <span class="badge ${b.status}">${b.status}</span>
     </div>
-    <p>Quantity: <strong>${b.quantity}</strong> • Total: <strong>${formatMoney(b.amountCents)}</strong></p>
-    <p class="hint">User: ${b.userId} • Created: ${new Date(b.createdAt).toLocaleString()}</p>
+    <p style="margin:0.75rem 0">
+      Quantity: <strong>${b.quantity}</strong> &bull; Total: <strong style="color:var(--primary)">${formatMoney(b.amountCents)}</strong>
+    </p>
+    <p class="muted" style="font-size:0.88rem;margin:0">
+      Attendee: ${b.userId} &bull; Created: ${new Date(b.createdAt).toLocaleString()}
+    </p>
     ${
       b.status === 'pending'
         ? `
-          <div class="inline-form" style="margin-top:1rem">
+          <div class="inline-form" style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)">
             <select id="payToken">
-              <option value="tok_ok">Test Card (Approved: tok_ok)</option>
-              <option value="tok_decline">Test Card (Declined: tok_decline)</option>
+              <option value="tok_ok">Test Card — Approved (tok_ok)</option>
+              <option value="tok_decline">Test Card — Declined (tok_decline)</option>
             </select>
-            <button class="success" onclick="payBooking('${b.reference}')">Pay Now</button>
-            <button class="danger" onclick="cancelBooking('${b.reference}')">Cancel</button>
+            <button class="btn-success" onclick="payBooking('${b.reference}')">Pay Now</button>
+            <button class="btn-danger" onclick="cancelBooking('${b.reference}')">Cancel Booking</button>
           </div>`
         : ''
     }
@@ -213,7 +253,7 @@ $('createEventForm').addEventListener('submit', async (e) => {
     $('orgEventId').value = ev.id;
     showToast(`Draft event created! ID: ${ev.id}`);
     $('orgOutput').classList.remove('hidden');
-    $('orgOutput').innerHTML = `<p>Created draft event <strong>${ev.title}</strong> (ID: <code>${ev.id}</code>). Now add a tier and click Publish.</p>`;
+    $('orgOutput').innerHTML = `<p style="margin:0">Created draft <strong>${ev.title}</strong> (ID: <code>${ev.id}</code>). Add a ticket tier in Step 2, then click <strong>Publish Live</strong>.</p>`;
   } catch (err) {
     showToast(err.message, true);
   }
@@ -232,7 +272,7 @@ $('addTierForm').addEventListener('submit', async (e) => {
         capacity: Number(fd.get('capacity')),
       }),
     });
-    showToast(`Tier "${tier.name}" added (${tier.capacity} seats).`);
+    showToast(`Added "${tier.name}" tier (${tier.capacity} seats).`);
   } catch (err) {
     showToast(err.message, true);
   }
@@ -243,7 +283,7 @@ $('publishEventBtn').addEventListener('click', async () => {
   if (!eventId) return showToast('Enter an Event ID first.', true);
   try {
     const ev = await api(`/api/events/${encodeURIComponent(eventId)}/publish`, { method: 'POST' });
-    showToast(`Published "${ev.title}"! It is now live under Browse Events.`);
+    showToast(`"${ev.title}" is now live!`);
   } catch (err) {
     showToast(err.message, true);
   }

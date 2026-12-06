@@ -3,80 +3,134 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Event Ticketing &amp; Booking</title>
+  <title>EventBookings — Discover &amp; Book Live Events</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">EventTicketing</div>
-    <nav class="tabs">
-      <button class="tab active" data-tab="browse">Browse Events</button>
-      <button class="tab" data-tab="booking">Manage Booking</button>
-      <button class="tab" data-tab="organizer">Organizer Studio</button>
-    </nav>
-    <label class="user-box">
-      <span>User ID</span>
-      <input id="userIdInput" type="text" value="ada" placeholder="e.g. ada or org1" />
-    </label>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="#" class="brand" id="brandHome">
+        <span class="brand-icon">EB</span>
+        <span>EventBookings</span>
+      </a>
+
+      <nav class="nav-links">
+        <button class="nav-btn active" data-tab="browse">Browse Events</button>
+        <button class="nav-btn" data-tab="booking">My Bookings</button>
+        <button class="nav-btn" data-tab="organizer">Create Event</button>
+      </nav>
+
+      <div class="user-pill">
+        <span class="user-dot"></span>
+        <label for="userIdInput">User:</label>
+        <input id="userIdInput" type="text" value="ada" placeholder="ada / org1" />
+      </div>
+    </div>
   </header>
 
-  <main class="container">
-    <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden"></div>
 
-    <!-- TAB 1: BROWSE & BOOK -->
-    <section id="tab-browse" class="panel">
-      <div class="panel-header">
-        <h1>Upcoming Events</h1>
-        <form id="searchForm" class="search-bar">
-          <input id="cityFilter" type="text" placeholder="Filter by city (e.g. Lagos)" />
-          <button type="submit">Search</button>
-          <button type="button" id="clearFilterBtn" class="secondary">Reset</button>
+  <!-- TAB 1: BROWSE & BOOK -->
+  <section id="tab-browse" class="tab-panel">
+    <div class="hero">
+      <div class="hero-inner">
+        <span class="hero-tag">Simple, Fast &amp; Reliable Ticketing</span>
+        <h1>Find your next unforgettable experience</h1>
+        <p>Browse concerts, tech meetups, and workshops. Reserve seats instantly with real-time availability.</p>
+
+        <form id="searchForm" class="hero-search">
+          <input id="cityFilter" type="text" placeholder="Search by city (e.g. Lagos, Abuja)..." />
+          <button type="submit" class="btn-primary">Search Events</button>
+          <button type="button" id="clearFilterBtn" class="btn-ghost">Reset</button>
         </form>
       </div>
-      <div id="eventsList" class="grid"></div>
-      <div id="eventDetail" class="card hidden"></div>
-    </section>
+    </div>
 
-    <!-- TAB 2: MANAGE BOOKING -->
-    <section id="tab-booking" class="panel hidden">
-      <h1>Lookup &amp; Pay Booking</h1>
-      <form id="lookupForm" class="inline-form">
-        <input id="refInput" type="text" placeholder="Booking reference (e.g. TKT-XXXXXX)" required />
-        <button type="submit">Find Booking</button>
+    <main class="container">
+      <div class="section-head">
+        <div>
+          <h2>Upcoming Events</h2>
+          <p class="muted">Handpicked live events open for booking right now</p>
+        </div>
+        <span id="eventCount" class="count-pill">0 events</span>
+      </div>
+
+      <div id="eventsList" class="events-grid"></div>
+    </main>
+  </section>
+
+  <!-- TICKET MODAL -->
+  <div id="ticketModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <button id="closeModalBtn" class="modal-close" aria-label="Close">&times;</button>
+      <div id="eventDetail"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: MANAGE BOOKING -->
+  <section id="tab-booking" class="tab-panel hidden">
+    <main class="container narrow">
+      <div class="page-intro">
+        <h1>Manage Your Booking</h1>
+        <p class="muted">Enter your booking reference to complete payment or cancel and release your seats.</p>
+      </div>
+
+      <form id="lookupForm" class="search-card">
+        <input id="refInput" type="text" placeholder="Enter booking reference (e.g. TKT-XXXXXX)" required />
+        <button type="submit" class="btn-primary">Find Booking</button>
       </form>
-      <div id="bookingResult" class="card hidden"></div>
-    </section>
 
-    <!-- TAB 3: ORGANIZER STUDIO -->
-    <section id="tab-organizer" class="panel hidden">
-      <h1>Organizer Studio</h1>
-      <p class="hint">Tip: Set <strong>User ID</strong> in the top-right to <code>org1</code> (or any organizer ID).</p>
+      <div id="bookingResult" class="surface-card hidden"></div>
+    </main>
+  </section>
 
-      <div class="two-col">
-        <form id="createEventForm" class="card form-stack">
-          <h2>1. Create Event</h2>
-          <label>Title <input name="title" required placeholder="Lagos Tech Summit" /></label>
-          <label>City <input name="city" required placeholder="Lagos" /></label>
-          <label>Venue <input name="venue" required placeholder="Landmark Centre" /></label>
-          <label>Starts At (ISO) <input name="startsAt" required value="2026-12-20T18:00:00Z" /></label>
-          <button type="submit">Create Draft Event</button>
+  <!-- TAB 3: ORGANIZER STUDIO -->
+  <section id="tab-organizer" class="tab-panel hidden">
+    <main class="container">
+      <div class="page-intro">
+        <h1>Organizer Studio</h1>
+        <p class="muted">Create an event, configure ticket tiers, and publish it live. Switch the top-right <strong>User</strong> to <code>org1</code>.</p>
+      </div>
+
+      <div class="studio-grid">
+        <form id="createEventForm" class="surface-card form-stack">
+          <div class="step-label">Step 1</div>
+          <h2>Event Details</h2>
+          <label>Event Title <input name="title" required placeholder="e.g. Lagos Tech Summit 2026" /></label>
+          <div class="two-fields">
+            <label>City <input name="city" required placeholder="Lagos" /></label>
+            <label>Venue <input name="venue" required placeholder="Landmark Centre" /></label>
+          </div>
+          <label>Date &amp; Time (ISO) <input name="startsAt" required value="2026-12-20T18:00:00Z" /></label>
+          <button type="submit" class="btn-primary">Create Draft Event</button>
         </form>
 
-        <form id="addTierForm" class="card form-stack">
-          <h2>2. Add Ticket Tier &amp; Publish</h2>
-          <label>Event ID <input id="orgEventId" name="eventId" required placeholder="Paste Event ID" /></label>
-          <label>Tier Name <input name="name" required placeholder="VIP or General" /></label>
-          <label>Price (in cents, e.g. 500000 = 5000.00) <input name="priceCents" type="number" min="0" required value="500000" /></label>
-          <label>Capacity <input name="capacity" type="number" min="1" required value="50" /></label>
+        <form id="addTierForm" class="surface-card form-stack">
+          <div class="step-label">Step 2</div>
+          <h2>Ticket Tiers &amp; Publish</h2>
+          <label>Event ID <input id="orgEventId" name="eventId" required placeholder="Auto-filled after Step 1" /></label>
+          <label>Tier Name <input name="name" required placeholder="General Admission / VIP" /></label>
+          <div class="two-fields">
+            <label>Price (cents, 500000 = ₦5,000) <input name="priceCents" type="number" min="0" required value="500000" /></label>
+            <label>Seat Capacity <input name="capacity" type="number" min="1" required value="50" /></label>
+          </div>
           <div class="btn-row">
-            <button type="submit">Add Tier</button>
-            <button type="button" id="publishEventBtn" class="success">Publish Event</button>
+            <button type="submit" class="btn-secondary">Add Ticket Tier</button>
+            <button type="button" id="publishEventBtn" class="btn-success">Publish Live</button>
           </div>
         </form>
       </div>
-      <div id="orgOutput" class="card hidden"></div>
-    </section>
-  </main>
+
+      <div id="orgOutput" class="surface-card hidden" style="margin-top: 1.5rem;"></div>
+    </main>
+  </section>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span><strong>EventBookings</strong> &bull; Built with Node.js &amp; SQLite</span>
+      <span class="muted">Real-time atomic seat reservation</span>
+    </div>
+  </footer>
 
   <script src="/app.js"></script>
 </body>
