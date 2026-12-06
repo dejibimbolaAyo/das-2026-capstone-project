@@ -17,11 +17,12 @@ try {
 const db = openDatabase(config.dbPath);
 const repo = createSqliteRepository(db);
 const server = createServer({ publicDir: config.publicDir, routes: createRoutes({ repo }) });
+const PORT = process.env.PORT || config.port || 3000;
 
-server.listen(config.port, () => {
-  console.log(`Event Ticketing server running at http://localhost:${server.address().port}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Event Ticketing server running at http://0.0.0.0:${PORT}`);
   console.log(`Database: ${config.dbPath}`);
-  console.log('Try /health. Press Ctrl+C to stop.');
+  console.log('Try /api/health. Press Ctrl+C to stop.');
 });
 
 function shutdown(signal) {
