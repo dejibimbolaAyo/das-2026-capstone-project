@@ -1,6 +1,5 @@
-// Build 4: the booking use cases.
-// The life-cycle rules come from src/domain/bookingStateMachine.js. We do not
-// copy them here: we ask the state machine.
+// Build 4 + Build 5: the booking use cases.
+// Uses atomic reserveSeats / releaseSeats to prevent overselling.
 
 import { newId, referenceCode } from '../domain/ids.js';
 import { DomainError } from '../domain/errors.js';
@@ -30,30 +29,34 @@ export function createBookingService({ repo, payments }) {
       throw new DomainError('INVALID_STATE', 'This event is not open for booking');
     }
 
-    // KNOWN GAP (fixed in Build 5): this reads the seats, checks them, then writes.
-    // Two requests at the same moment can both read the same number.
-    const left = tier.capacity - tier.sold;
-    if (left < quantity) {
-      const message = left === 0 ? `${tier.name} is sold out` : `Only ${left} ticket(s) left in ${tier.name}`;
+    const reserved = await repo.reserveSeats(tierId, quantity);
+    if (!reserved) {
+      const latest = await repo.getTier(tierId);
+      const left = latest.capacity - latest.sold;
+      const message = left === 0 ? `${latest.name} is sold out` : `Only ${left} ticket(s) left in ${latest.name}`;
       throw new DomainError('SOLD_OUT', message);
     }
-    await repo.updateTier(tierId, { sold: tier.sold + quantity });
 
-    let reference;
-    do {
-      reference = referenceCode();
-    } while (await repo.getBookingByReference(reference));
+    try {
+      let reference;
+      do {
+        reference = referenceCode();
+      } while (await repo.getBookingByReference(reference));
 
-    return repo.insertBooking({
-      id: newId(),
-      reference,
-      userId,
-      tierId,
-      quantity,
-      amountCents: tier.priceCents * quantity,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    });
+      return await repo.insertBooking({
+        id: newId(),
+        reference,
+        userId,
+        tierId,
+        quantity,
+        amountCents: tier.priceCents * quantity,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      await repo.releaseSeats(tierId, quantity);
+      throw error;
+    }
   }
 
   async function getBooking(userId, reference) {
@@ -62,8 +65,6 @@ export function createBookingService({ repo, payments }) {
 
   async function pay(userId, reference, input) {
     const booking = await loadOwnBooking(userId, reference);
-    // Ask the state machine FIRST, so a cancelled or already-paid booking is
-    // refused before we ever touch the card.
     assertTransition(booking.status, 'paid');
 
     const result = await payments.charge({
@@ -72,7 +73,6 @@ export function createBookingService({ repo, payments }) {
       token: input.paymentToken,
     });
     if (!result.approved) {
-      // The booking stays pending, so the attendee can try again.
       throw new DomainError('PAYMENT_DECLINED', 'The card was declined');
     }
     return repo.updateBooking(booking.reference, { status: 'paid', paidAt: new Date().toISOString() });
@@ -85,8 +85,7 @@ export function createBookingService({ repo, payments }) {
     }
     assertTransition(booking.status, 'cancelled');
 
-    const tier = await repo.getTier(booking.tierId);
-    await repo.updateTier(tier.id, { sold: tier.sold - booking.quantity });
+    await repo.releaseSeats(booking.tierId, booking.quantity);
     return repo.updateBooking(booking.reference, { status: 'cancelled' });
   }
 

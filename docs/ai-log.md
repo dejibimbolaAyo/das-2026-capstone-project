@@ -12,3 +12,28 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What was wrong (or "nothing"):** The code ran, but I found these gaps. `bookTickets` still does not check that an event is published, although S06 says "a published event"; I left it because it would break the Build 1 demo. `userId` is not validated and reference lookup is case-sensitive, both left over from Build 1. My own mistakes while applying it: I first put the tests in `src/tests` instead of `test`, so `git add` failed, and my first commit left out `inventory.js`. I fixed both and committed again.
 - **Rules I was unsure about:** `unpublishEvent` was not in the prompt, but S04 needs it, so it was added. Publishing an already-published event, or unpublishing a draft, gives `INVALID_STATE`. A date-only `to` means the end of that day in UTC. My three S04 criteria are in `docs/build-2.md`.
 
+## Build 3
+
+### Prompt 1: Build 3 prompt (docs/build-3.md)
+- **What I asked:** I gave the AI agent `docs/build-3.md` and asked for the Build 3 work on top of my Build 2: an architecture document with three diagrams, the booking life cycle as an explicit state machine, a router and a web server on `node:http` only with `/health` and static files, a config and start script, and tests.
+- **What came back:** `docs/architecture.md`, `src/domain/bookingStateMachine.js`, `src/http/router.js`, `src/http/app.js`, `src/config.js`, `src/server.js`, `public/index.html` and four test files. `npm test` passes 98 tests and `npm start` answers `/health`. The AI agent checked the tests by breaking the code on purpose (removing the folder-escape checks, leaking an error message, allowing a cancelled booking to be paid), and the tests failed each time.
+- **What was wrong (or "nothing"):** [write what YOU find when you read the code. One real thing the AI agent found itself: it left an unused export in `router.js`, which it removed.]
+- **Rules I was unsure about:** A wrong method on a known path is 405 with an `Allow` header. A path that tries to escape `public/` gets 404, not 403, so it does not confirm the file exists. Bodies over 1 MB are refused with 413. Services and repositories are described in the architecture doc but arrive in Build 4.
+
+## Build 4
+
+### Prompt 1: Build 4 prompt (docs/build-4.md)
+- **What I asked:** I gave the AI agent `docs/build-4.md` and asked for the Build 4 work on top of my Build 3: an in-memory repository, event and booking services that reuse the domain rules, a mock payment gateway, the API routes, `docs/api-examples.md` and API tests that start the real server.
+- **What came back:** `src/repositories/memory.js`, `src/services/eventService.js` and `bookingService.js`, `src/lib/mockPaymentGateway.js`, `src/http/routes.js`, `src/compose.js`, `src/domain/validation.js`, `docs/api-examples.md` and three test files. `npm test` passes 133 tests and every curl example works. The AI agent checked the tests by breaking the code on purpose (skipping the state machine, letting anyone pay, forgetting to release seats on cancel, treating a declined card as paid), and the tests failed each time.
+- **What was wrong (or "nothing"):** The booking code reads the seats, checks them and then writes, so two bookings at the same moment can both take the last seat. The AI agent tried it: 20 bookings succeeded for 1 seat. I left it on purpose because the prompt says no locks yet, and Build 5 fixes it. [Add what YOU find when you read the code.]
+- **Rules I was unsure about:** The prompt did not list `unpublish`, `GET /api/events/:id` or `GET /api/bookings/:reference`, but the stories need them, so they were added. Only the organizer can add tiers or publish (403 otherwise), and only the person who made a booking can see or pay it. A booking can only be paid with a token like `tok_success`; a card number is refused. A declined card is status 402. A paid booking cannot be cancelled until refunds exist. Booking a draft event is `INVALID_STATE`.
+
+
+## Build 5
+
+### Prompt 1: Build 5 task (docs/build-5.md)
+- **What I asked:** Step-by-step instructions to swap the in-memory repository for SQLite using `node:sqlite` (zero external packages), add `reserveSeats`/`releaseSeats` to prevent the overselling race condition (S08), add seed and oversell demo scripts, and write concurrency tests.
+- **What came back:** `src/db/schema.sql`, `src/db/connection.js`, `src/repositories/sqlite.js`, updated `src/repositories/memory.js` and `src/services/bookingService.js`, updated `config.js`, `server.js`, and `package.json`, plus `scripts/seed.js`, `scripts/oversell-demo.js`, and `test/oversell.test.js`. All 136 tests pass and `npm run oversell` shows 1 booking succeeding and 49 returning `SOLD_OUT` for the last seat.
+- **What was wrong (or "nothing"):** My `build-5` branch initially didn't have the Build 4 service files because Build 4 had been committed on `build-3`, and I had an extra space in `" scripts"` in `package.json` that caused `npm test` to fail.
+- **What I changed:** Merged the Build 4 commits into `build-5`, fixed the `"scripts"` key in `package.json`, and verified all 136 tests and the oversell demo pass.
+

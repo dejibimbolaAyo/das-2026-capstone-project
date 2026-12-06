@@ -6,3 +6,7 @@ data/
 .env
 .DS_Store
 coverage/
+data/
+*.db
+*.db-wal
+*.db-shm

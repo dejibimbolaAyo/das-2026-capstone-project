@@ -1,8 +1,10 @@
-// Build 3: start the server with `npm start`.
+// Build 5: start the server backed by SQLite with `npm start`.
 
 import { loadConfig } from './config.js';
-import { createRoutes } from './compose.js';
 import { createServer } from './http/app.js';
+import { createRoutes } from './compose.js';
+import { openDatabase } from './db/connection.js';
+import { createSqliteRepository } from './repositories/sqlite.js';
 
 let config;
 try {
@@ -12,10 +14,13 @@ try {
   process.exit(1);
 }
 
-const server = createServer({ publicDir: config.publicDir, routes: createRoutes() });
+const db = openDatabase(config.dbPath);
+const repo = createSqliteRepository(db);
+const server = createServer({ publicDir: config.publicDir, routes: createRoutes({ repo }) });
 
 server.listen(config.port, () => {
   console.log(`Event Ticketing server running at http://localhost:${server.address().port}`);
+  console.log(`Database: ${config.dbPath}`);
   console.log('Try /health. Press Ctrl+C to stop.');
 });
 

@@ -1,7 +1,6 @@
-// Build 4: the data layer, held in memory.
-// Every method is async, so the services will not notice when Build 5 swaps this
-// for SQLite. A repository only saves and loads: it makes NO business decisions.
-// It hands out COPIES, so nobody can change stored data by accident.
+// Build 4 + Build 5: the data layer, held in memory.
+// Every method is async, matching sqlite.js. A repository only saves and loads:
+// it makes NO business decisions and hands out COPIES.
 
 const copy = (value) => (value === undefined ? undefined : structuredClone(value));
 
@@ -43,6 +42,18 @@ export function createMemoryRepository() {
     },
     async listTiersByEvent(eventId) {
       return [...tiers.values()].filter((tier) => tier.eventId === eventId).map(copy);
+    },
+    async reserveSeats(tierId, quantity) {
+      const current = tiers.get(tierId);
+      if (!current || current.sold + quantity > current.capacity) return false;
+      current.sold += quantity;
+      return true;
+    },
+    async releaseSeats(tierId, quantity) {
+      const current = tiers.get(tierId);
+      if (!current || current.sold < quantity) return false;
+      current.sold -= quantity;
+      return true;
     },
 
     async insertBooking(booking) {

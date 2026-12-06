@@ -1,4 +1,4 @@
-// Build 3: settings come from the environment, with safe defaults.
+// Build 3 + Build 5: settings come from the environment, with safe defaults.
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,5 +16,6 @@ export function loadConfig(env = process.env) {
     }
     port = Number(raw);
   }
-  return Object.freeze({ port, publicDir: path.join(projectRoot, 'public') });
+  const dbPath = env.DB_PATH || path.join(projectRoot, 'data', 'ticketing.db');
+  return Object.freeze({ port, publicDir: path.join(projectRoot, 'public'), dbPath });
 }
