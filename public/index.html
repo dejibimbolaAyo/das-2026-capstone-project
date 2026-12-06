@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Ticketing &amp; Booking</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">EventTicketing</div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="browse">Browse Events</button>
+      <button class="tab" data-tab="booking">Manage Booking</button>
+      <button class="tab" data-tab="organizer">Organizer Studio</button>
+    </nav>
+    <label class="user-box">
+      <span>User ID</span>
+      <input id="userIdInput" type="text" value="ada" placeholder="e.g. ada or org1" />
+    </label>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- TAB 1: BROWSE & BOOK -->
+    <section id="tab-browse" class="panel">
+      <div class="panel-header">
+        <h1>Upcoming Events</h1>
+        <form id="searchForm" class="search-bar">
+          <input id="cityFilter" type="text" placeholder="Filter by city (e.g. Lagos)" />
+          <button type="submit">Search</button>
+          <button type="button" id="clearFilterBtn" class="secondary">Reset</button>
+        </form>
+      </div>
+      <div id="eventsList" class="grid"></div>
+      <div id="eventDetail" class="card hidden"></div>
+    </section>
+
+    <!-- TAB 2: MANAGE BOOKING -->
+    <section id="tab-booking" class="panel hidden">
+      <h1>Lookup &amp; Pay Booking</h1>
+      <form id="lookupForm" class="inline-form">
+        <input id="refInput" type="text" placeholder="Booking reference (e.g. TKT-XXXXXX)" required />
+        <button type="submit">Find Booking</button>
+      </form>
+      <div id="bookingResult" class="card hidden"></div>
+    </section>
+
+    <!-- TAB 3: ORGANIZER STUDIO -->
+    <section id="tab-organizer" class="panel hidden">
+      <h1>Organizer Studio</h1>
+      <p class="hint">Tip: Set <strong>User ID</strong> in the top-right to <code>org1</code> (or any organizer ID).</p>
+
+      <div class="two-col">
+        <form id="createEventForm" class="card form-stack">
+          <h2>1. Create Event</h2>
+          <label>Title <input name="title" required placeholder="Lagos Tech Summit" /></label>
+          <label>City <input name="city" required placeholder="Lagos" /></label>
+          <label>Venue <input name="venue" required placeholder="Landmark Centre" /></label>
+          <label>Starts At (ISO) <input name="startsAt" required value="2026-12-20T18:00:00Z" /></label>
+          <button type="submit">Create Draft Event</button>
+        </form>
+
+        <form id="addTierForm" class="card form-stack">
+          <h2>2. Add Ticket Tier &amp; Publish</h2>
+          <label>Event ID <input id="orgEventId" name="eventId" required placeholder="Paste Event ID" /></label>
+          <label>Tier Name <input name="name" required placeholder="VIP or General" /></label>
+          <label>Price (in cents, e.g. 500000 = 5000.00) <input name="priceCents" type="number" min="0" required value="500000" /></label>
+          <label>Capacity <input name="capacity" type="number" min="1" required value="50" /></label>
+          <div class="btn-row">
+            <button type="submit">Add Tier</button>
+            <button type="button" id="publishEventBtn" class="success">Publish Event</button>
+          </div>
+        </form>
+      </div>
+      <div id="orgOutput" class="card hidden"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
