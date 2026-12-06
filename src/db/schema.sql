@@ -2,7 +2,9 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL DEFAULT '',
   email TEXT NOT NULL DEFAULT '',
-  role TEXT NOT NULL DEFAULT 'attendee'
+  role TEXT NOT NULL DEFAULT 'attendee',
+  password_hash TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS events (
@@ -34,16 +36,6 @@ CREATE TABLE IF NOT EXISTS bookings (
   status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'cancelled', 'refunded', 'checked_in')),
   created_at TEXT NOT NULL,
   paid_at TEXT
-);
-
-
-CREATE TABLE IF NOT EXISTS users (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
-  role TEXT NOT NULL CHECK (role IN ('attendee', 'organizer', 'staff')),
-  password_hash TEXT NOT NULL,
-  created_at TEXT NOT NULL
 );
 
 

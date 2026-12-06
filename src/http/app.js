@@ -151,6 +151,10 @@ export function createApp({ publicDir, routes, logger = console } = {}) {
   if (routes) routes(router);
 
   return async function handle(req, res) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+
     try {
       const rawUrl = req.url ?? '/';
       const questionMark = rawUrl.indexOf('?');

@@ -24,8 +24,12 @@ server.listen(config.port, () => {
   console.log('Try /health. Press Ctrl+C to stop.');
 });
 
-function shutdown() {
-  server.close(() => process.exit(0));
+function shutdown(signal) {
+  console.log(`\nReceived ${signal}. Closing server...`);
+  server.close(() => {
+    process.exit(0);
+  });
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

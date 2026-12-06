@@ -139,4 +139,16 @@ export function registerRoutes(router, { authService, eventService, bookingServi
       }),
     };
   });
+
+  // ---- Build 9: Health check ----
+  router.get('/api/health', async () => {
+    return {
+      status: 200,
+      body: {
+        status: 'ok',
+        uptimeSeconds: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString(),
+      },
+    };
+  });
 }
