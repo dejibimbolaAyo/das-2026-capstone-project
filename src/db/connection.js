@@ -40,5 +40,6 @@ export function openDatabase(path = MEMORY) {
     "INTEGER CHECK (refund_cents IS NULL OR (typeof(refund_cents) = 'integer' AND refund_cents >= 0))",
   );
   addColumnIfMissing(db, 'bookings', 'expired_at', 'TEXT');
+  addColumnIfMissing(db, 'bookings', 'checked_in_at', 'TEXT');
   return db;
 }

@@ -25,3 +25,12 @@ export const OFFER_MINUTES = 30;
 
 // How often the server looks for expired holds and offers.
 export const MAINTENANCE_INTERVAL_SECONDS = 30;
+
+// The secret that signs QR ticket tokens. It must differ from AUTH_SECRET, and
+// the server will not start without it: a random one would make every issued
+// ticket invalid after a restart.
+export const TICKET_SECRET = process.env.TICKET_SECRET || undefined;
+
+// Attempts allowed per client address in each window.
+export const LOGIN_RATE_LIMIT = Object.freeze({ limit: 10, windowMs: 15 * 60 * 1000 });
+export const CHECKIN_RATE_LIMIT = Object.freeze({ limit: 60, windowMs: 60 * 1000 });

@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
+import { applySecurityHeaders } from './securityHeaders.js';
 import { Router } from './router.js';
 
 const DEFAULT_PUBLIC_DIRECTORY = fileURLToPath(new URL('../../public/', import.meta.url));
@@ -27,6 +28,7 @@ const STATUS_BY_CODE = {
   VALIDATION: 400,
   INVALID_JSON: 400,
   INVALID_PATH: 400,
+  INVALID_TICKET: 400,
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
   PAYMENT_DECLINED: 402,
@@ -39,17 +41,21 @@ const STATUS_BY_CODE = {
   OFFER_EXPIRED: 409,
   BOOKING_EXPIRED: 409,
   EVENT_STARTED: 409,
+  WRONG_EVENT: 409,
+  TICKET_CANCELLED: 409,
+  ALREADY_CHECKED_IN: 409,
+  RATE_LIMITED: 429,
   INVALID_STATE: 409,
   INVALID_TRANSITION: 409,
 };
 
-function sendJson(response, status, body) {
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+function sendJson(response, status, body, headers = {}) {
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers });
   response.end(JSON.stringify(body));
 }
 
-function sendError(response, status, code, message) {
-  sendJson(response, status, { error: { code, message } });
+function sendError(response, status, code, message, headers) {
+  sendJson(response, status, { error: { code, message } }, headers);
 }
 
 async function readJsonBody(request) {
@@ -132,6 +138,7 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
   }
 
   return createServer(async (request, response) => {
+    applySecurityHeaders(response, request.url?.split('?', 1)[0]);
     try {
       const url = new URL(request.url, 'http://localhost');
       const route = router.match(request.method ?? 'GET', url.pathname);
@@ -154,7 +161,9 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
         return;
       }
       if (error instanceof DomainError) {
-        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message);
+        const { retryAfterSeconds } = error.details;
+        const headers = retryAfterSeconds ? { 'retry-after': String(retryAfterSeconds) } : undefined;
+        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message, headers);
         return;
       }
       sendError(response, 500, 'INTERNAL_ERROR', 'An unexpected error occurred');

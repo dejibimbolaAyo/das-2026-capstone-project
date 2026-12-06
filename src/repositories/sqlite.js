@@ -60,6 +60,7 @@ const toBooking = (row) =>
     cancelledAt: row.cancelled_at,
     refundCents: row.refund_cents,
     expiredAt: row.expired_at,
+    checkedInAt: row.checked_in_at,
   });
 
 const toWaitlistEntry = (row) =>
@@ -94,7 +95,8 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
        WHERE id = ?`,
     ),
     listEvents: db.prepare('SELECT * FROM events ORDER BY rowid'),
-    listEventsByOrganizer: db.prepare('SELECT * FROM events WHERE organizer_id = ? ORDER BY rowid'),
+    listEventsByOrganizerPage: db.prepare('SELECT * FROM events WHERE organizer_id = ? ORDER BY rowid DESC LIMIT ? OFFSET ?'),
+    countEventsByOrganizer: db.prepare('SELECT COUNT(*) AS n FROM events WHERE organizer_id = ?'),
 
     insertTier: db.prepare(
       `INSERT INTO ticket_tiers (id, event_id, name, price_cents, capacity, sold)
@@ -117,11 +119,16 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
 
     insertBooking: db.prepare(
       `INSERT INTO bookings (id, reference, user_id, event_id, tier_id, quantity, amount_cents,
-                             status, charge_id, created_at, paid_at, cancelled_at, refund_cents, expired_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             status, charge_id, created_at, paid_at, cancelled_at, refund_cents, expired_at,
+                             checked_in_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     findBookingByReference: db.prepare('SELECT * FROM bookings WHERE reference = ?'),
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC'),
+    listBookingsForUserPage: db.prepare(
+      'SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?',
+    ),
+    countBookingsForUser: db.prepare('SELECT COUNT(*) AS n FROM bookings WHERE user_id = ?'),
     listPendingBookingsCreatedAtOrBefore: db.prepare(
       "SELECT * FROM bookings WHERE status = 'pending' AND created_at <= ? ORDER BY created_at, rowid",
     ),
@@ -129,8 +136,23 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     // caller read. Two requests racing to move the same booking cannot both win.
     transitionBooking: db.prepare(
       `UPDATE bookings
-       SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?, expired_at = ?
+       SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?, expired_at = ?,
+           checked_in_at = ?
        WHERE reference = ? AND status = ?`,
+    ),
+
+    // A conflict on the primary key means the person is already assigned.
+    assignStaff: db.prepare(
+      'INSERT INTO event_staff (event_id, user_id, assigned_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+    ),
+    isStaffAssigned: db.prepare('SELECT 1 AS assigned FROM event_staff WHERE event_id = ? AND user_id = ?'),
+    listStaffForEvent: db.prepare(
+      `SELECT users.* FROM event_staff JOIN users ON users.id = event_staff.user_id
+       WHERE event_staff.event_id = ? ORDER BY event_staff.rowid`,
+    ),
+    listEventsForStaff: db.prepare(
+      `SELECT events.* FROM event_staff JOIN events ON events.id = event_staff.event_id
+       WHERE event_staff.user_id = ? ORDER BY event_staff.rowid`,
     ),
 
     // A conflict on the one-active-entry index means the person is already in line.
@@ -141,6 +163,8 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     ),
     findWaitlistEntry: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
     listWaitlistForUser: db.prepare('SELECT * FROM waitlist_entries WHERE user_id = ? ORDER BY rowid DESC'),
+    listWaitlistForUserPage: db.prepare('SELECT * FROM waitlist_entries WHERE user_id = ? ORDER BY rowid DESC LIMIT ? OFFSET ?'),
+    countWaitlistForUser: db.prepare('SELECT COUNT(*) AS n FROM waitlist_entries WHERE user_id = ?'),
     findFirstWaitingEntry: db.prepare(
       "SELECT * FROM waitlist_entries WHERE tier_id = ? AND status = 'waiting' ORDER BY rowid LIMIT 1",
     ),
@@ -193,8 +217,11 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async listEvents() {
       return sql.listEvents.all().map(toEvent);
     },
-    async listEventsByOrganizer(organizerId) {
-      return sql.listEventsByOrganizer.all(organizerId).map(toEvent);
+    async listEventsByOrganizerPage(organizerId, { limit, offset }) {
+      return sql.listEventsByOrganizerPage.all(organizerId, limit, offset).map(toEvent);
+    },
+    async countEventsByOrganizer(organizerId) {
+      return sql.countEventsByOrganizer.get(organizerId).n;
     },
 
     async insertTier(tier) {
@@ -238,6 +265,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.cancelledAt ?? null,
         booking.refundCents ?? null,
         booking.expiredAt ?? null,
+        booking.checkedInAt ?? null,
       );
       return findBooking(booking.reference);
     },
@@ -246,6 +274,12 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     },
     async listBookingsForUser(userId) {
       return sql.listBookingsForUser.all(userId).map(toBooking);
+    },
+    async listBookingsForUserPage(userId, { limit, offset }) {
+      return sql.listBookingsForUserPage.all(userId, limit, offset).map(toBooking);
+    },
+    async countBookingsForUser(userId) {
+      return sql.countBookingsForUser.get(userId).n;
     },
     async listPendingBookingsCreatedAtOrBefore(cutoff) {
       return sql.listPendingBookingsCreatedAtOrBefore.all(cutoff).map(toBooking);
@@ -259,10 +293,25 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.cancelledAt ?? null,
         booking.refundCents ?? null,
         booking.expiredAt ?? null,
+        booking.checkedInAt ?? null,
         booking.reference,
         fromStatus,
       );
       return result.changes === 1 ? findBooking(booking.reference) : undefined;
+    },
+
+    // true if the person was assigned, false if they already were.
+    async assignStaff({ eventId, userId, assignedAt }) {
+      return sql.assignStaff.run(eventId, userId, assignedAt).changes === 1;
+    },
+    async isStaffAssigned(eventId, userId) {
+      return sql.isStaffAssigned.get(eventId, userId) !== undefined;
+    },
+    async listStaffForEvent(eventId) {
+      return sql.listStaffForEvent.all(eventId).map(toUser);
+    },
+    async listEventsForStaff(userId) {
+      return sql.listEventsForStaff.all(userId).map(toEvent);
     },
 
     // The entry, or undefined if the person already has a place in line for this tier.
@@ -285,6 +334,12 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     },
     async listWaitlistForUser(userId) {
       return sql.listWaitlistForUser.all(userId).map(toWaitlistEntry);
+    },
+    async listWaitlistForUserPage(userId, { limit, offset }) {
+      return sql.listWaitlistForUserPage.all(userId, limit, offset).map(toWaitlistEntry);
+    },
+    async countWaitlistForUser(userId) {
+      return sql.countWaitlistForUser.get(userId).n;
     },
     async findFirstWaitingEntry(tierId) {
       return toWaitlistEntry(sql.findFirstWaitingEntry.get(tierId));

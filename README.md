@@ -188,3 +188,18 @@ The server checks for expired holds and offers every 30 seconds (`src/jobs/maint
 
 An existing `data/ticketing.db` is upgraded automatically the next time the server starts.
 
+## Build 9: QR tickets, check-in, security and CI
+
+Every paid booking has a ticket: `GET /api/bookings/:reference/ticket` returns a signed token for a QR code. It holds only the booking reference and the time it was paid. Staff check people in with `POST /api/checkin`, only for events an organizer has assigned them to (`POST /api/events/:id/staff`). A code that was edited, made up, for another event, cancelled, or already used is rejected, and when two staff scan the same code at once, exactly one is admitted.
+
+The server needs a second secret, different from `AUTH_SECRET`, and will not start without it:
+
+```bash
+cp .env.example .env        # then fill in AUTH_SECRET and TICKET_SECRET
+npm run start:dev
+```
+
+Every response carries security headers, and login and check-in are rate limited per client address. [docs/security-checklist.md](docs/security-checklist.md) lists what is protected and how. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs `npm test` on every push and pull request.
+
+An existing `data/ticketing.db` is upgraded automatically on the next start.
+

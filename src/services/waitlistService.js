@@ -8,7 +8,7 @@ import { DomainError } from '../domain/errors.js';
 import { newId } from '../domain/ids.js';
 import { requireQuantity, requireText, seatsLeft } from '../domain/validation.js';
 import { systemClock } from '../lib/clock.js';
-import { requireActor } from './eventService.js';
+import { requireActor, resolvePage } from './eventService.js';
 
 function toPublicEntry(entry) {
   const { userId, ...visible } = entry;
@@ -23,6 +23,20 @@ export function createWaitlistService({ repository, bookingService, seatService,
       throw new DomainError('FORBIDDEN', 'Only the person on the waitlist can do that');
     }
     return entry;
+  }
+
+  function withTierAndEvent(entries) {
+    return Promise.all(
+      entries.map(async (entry) => {
+        const tier = await repository.findTier(entry.tierId);
+        const event = tier && (await repository.findEvent(tier.eventId));
+        return {
+          ...toPublicEntry(entry),
+          tierName: tier?.name,
+          event: event && { title: event.title, city: event.city, venue: event.venue, startsAt: event.startsAt },
+        };
+      }),
+    );
   }
 
   return {
@@ -64,18 +78,18 @@ export function createWaitlistService({ repository, bookingService, seatService,
     },
 
     async listMine(actorId) {
-      const entries = await repository.listWaitlistForUser(requireActor(actorId));
-      return Promise.all(
-        entries.map(async (entry) => {
-          const tier = await repository.findTier(entry.tierId);
-          const event = tier && (await repository.findEvent(tier.eventId));
-          return {
-            ...toPublicEntry(entry),
-            tierName: tier?.name,
-            event: event && { title: event.title, city: event.city, venue: event.venue, startsAt: event.startsAt },
-          };
-        }),
-      );
+      return withTierAndEvent(await repository.listWaitlistForUser(requireActor(actorId)));
+    },
+
+    // The same list, one page at a time. total is every entry the caller has.
+    async listMinePage(actorId, paging) {
+      const userId = requireActor(actorId);
+      const page = resolvePage(paging);
+      const [entries, total] = await Promise.all([
+        repository.listWaitlistForUserPage(userId, page),
+        repository.countWaitlistForUser(userId),
+      ]);
+      return { entries: await withTierAndEvent(entries), total, ...page };
     },
 
     async accept(actorId, entryId) {
