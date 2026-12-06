@@ -5,6 +5,7 @@ import {
   createEvent,
   addTier,
   publishEvent,
+  unpublishEvent,
   bookTickets,
   cancelBooking,
   joinWaitlist,
@@ -50,9 +51,19 @@ describe('inventory', () => {
       throwsCode(() => publishEvent(store, empty.id), 'INVALID_STATE');
       assert.equal(publishEvent(store, event.id).status, 'published');
     });
+
+    it('unpublishes a published event back to draft', () => {
+      const published = publishEvent(store, event.id);
+      assert.equal(unpublishEvent(store, published.id).status, 'draft');
+      assert.equal(published.status, 'draft');
+    });
   });
 
   describe('booking', () => {
+    it('rejects a blank user ID', () => {
+      throwsCode(() => bookTickets(store, tier.id, '   ', 1), 'VALIDATION');
+    });
+
     it('reduces the seats left and prices in whole cents', () => {
       const booking = bookTickets(store, tier.id, 'ada', 2);
       assert.equal(booking.amountCents, 5000);
@@ -62,8 +73,15 @@ describe('inventory', () => {
 
     it('rejects a booking bigger than the seats left, and changes nothing', () => {
       bookTickets(store, tier.id, 'ada', 2);
+
+      const bookingsBefore = store.bookings.size;
+      const referencesBefore = store.bookingsByReference.size;
+
       throwsCode(() => bookTickets(store, tier.id, 'bayo', 2), 'SOLD_OUT');
+
       assert.equal(seatsLeft(tier), 1);
+      assert.equal(store.bookings.size, bookingsBefore);
+      assert.equal(store.bookingsByReference.size, referencesBefore);
     });
 
     it('lets the last ticket be booked, then reports sold out', () => {
@@ -103,6 +121,10 @@ describe('inventory', () => {
   });
 
   describe('waitlist', () => {
+    it('rejects a blank user ID', () => {
+      throwsCode(() => joinWaitlist(store, tier.id, '   ', 1), 'VALIDATION');
+    });
+
     it('only opens when the tier cannot satisfy the request', () => {
       throwsCode(() => joinWaitlist(store, tier.id, 'ada', 1), 'NOT_SOLD_OUT');
       bookTickets(store, tier.id, 'bayo', 3);
