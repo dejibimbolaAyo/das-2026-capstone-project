@@ -92,6 +92,6 @@ export function createBookingService({ repo, payments }) {
     return repo.updateBooking(booking.reference, { status: 'cancelled' });
   }
 
-  return { book, getBooking, pay, cancel };
+  return { book, getBooking, listMyBookings, pay, cancel };
 }
 
