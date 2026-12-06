@@ -8,6 +8,7 @@ export function createMemoryRepository() {
   const events = new Map(); // id -> event
   const tiers = new Map(); // id -> tier
   const bookings = new Map(); // reference -> booking (a Map: O(1) lookup)
+  const users = new Map();
 
   return {
     async insertEvent(event) {
@@ -69,5 +70,27 @@ export function createMemoryRepository() {
       Object.assign(current, patch);
       return copy(current);
     },
-  };
+    async saveUser(user) {
+    users.set(user.id, { ...user });
+    return { ...user };
+    },
+
+    async getUserByEmail(email) {
+    for (const u of users.values()) {
+        if (u.email === email) return { ...u };
+    }
+    return null;
+    },
+
+    async getUserById(id) {
+    const u = users.get(id);
+    return u ? { ...u } : null;
+    },
+
+    async listBookingsByUser(userId) {
+    return [...bookings.values()]
+        .filter((b) => b.userId === userId)
+        .map((b) => ({ ...b }));
+    },
+    };
 }

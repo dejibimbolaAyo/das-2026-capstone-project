@@ -1,7 +1,41 @@
 const $ = (id) => document.getElementById(id);
 
-function currentUser() {
-  return $('userIdInput').value.trim() || 'ada';
+let authToken = localStorage.getItem('eb_token') || '';
+let currentUser = JSON.parse(localStorage.getItem('eb_user') || 'null');
+
+function saveAuth(token, user) {
+  authToken = token;
+  currentUser = user;
+  if (token && user) {
+    localStorage.setItem('eb_token', token);
+    localStorage.setItem('eb_user', JSON.stringify(user));
+  } else {
+    localStorage.removeItem('eb_token');
+    localStorage.removeItem('eb_user');
+  }
+  renderAuthArea();
+}
+
+function renderAuthArea() {
+  const area = $('authArea');
+  if (currentUser) {
+    area.innerHTML = `
+      <div class="user-pill">
+        <span class="user-dot"></span>
+        <span>${currentUser.name} (${currentUser.role})</span>
+      </div>
+      <button class="btn-ghost" id="logoutBtn" style="padding:0.4rem 0.8rem">Log out</button>
+    `;
+    $('logoutBtn').addEventListener('click', () => {
+      saveAuth('', null);
+      showToast('Logged out.');
+      $('myBookingsList').innerHTML = '';
+      $('bookingResult').classList.add('hidden');
+    });
+  } else {
+    area.innerHTML = `<button class="btn-primary" id="openAuthBtn" style="padding:0.45rem 1rem">Sign In / Sign Up</button>`;
+    $('openAuthBtn').addEventListener('click', () => openAuthModal('login'));
+  }
 }
 
 function formatMoney(cents) {
@@ -17,20 +51,80 @@ function showToast(message, isError = false) {
 }
 
 async function api(path, options = {}) {
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      'content-type': 'application/json',
-      'x-user-id': currentUser(),
-      ...(options.headers || {}),
-    },
-  });
+  const headers = {
+    'content-type': 'application/json',
+    ...(options.headers || {}),
+  };
+  if (authToken) {
+    headers.authorization = `Bearer ${authToken}`;
+  }
+  const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error?.message || data.message || `Request failed (${res.status})`);
   }
   return data;
 }
+
+// ---- Auth Modal ----
+function openAuthModal(mode = 'login') {
+  $('authModal').classList.remove('hidden');
+  const isLogin = mode === 'login';
+  $('loginForm').classList.toggle('hidden', !isLogin);
+  $('signupForm').classList.toggle('hidden', isLogin);
+  $('showLoginTab').className = isLogin ? 'btn-primary' : 'btn-secondary';
+  $('showSignupTab').className = isLogin ? 'btn-secondary' : 'btn-primary';
+}
+
+function closeAuthModal() {
+  $('authModal').classList.add('hidden');
+}
+
+$('closeAuthModalBtn').addEventListener('click', closeAuthModal);
+$('authModal').addEventListener('click', (e) => {
+  if (e.target === $('authModal')) closeAuthModal();
+});
+$('showLoginTab').addEventListener('click', () => openAuthModal('login'));
+$('showSignupTab').addEventListener('click', () => openAuthModal('signup'));
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    const res = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: fd.get('email'), password: fd.get('password') }),
+    });
+    saveAuth(res.token, res.user);
+    closeAuthModal();
+    e.target.reset();
+    showToast(`Welcome back, ${res.user.name}!`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+$('signupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    const res = await api('/api/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: fd.get('name'),
+        email: fd.get('email'),
+        password: fd.get('password'),
+        role: fd.get('role'),
+      }),
+    });
+    saveAuth(res.token, res.user);
+    closeAuthModal();
+    e.target.reset();
+    showToast(`Account created as ${res.user.role}!`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
 
 // ---- Navigation Tabs ----
 function switchTab(tabName) {
@@ -41,6 +135,7 @@ function switchTab(tabName) {
     p.classList.toggle('hidden', p.id !== `tab-${tabName}`);
   });
   if (tabName === 'browse') loadEvents($('cityFilter').value.trim());
+  if (tabName === 'booking') loadMyBookings();
 }
 
 document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -52,7 +147,7 @@ $('brandHome').addEventListener('click', (e) => {
   switchTab('browse');
 });
 
-// ---- Modal ----
+// ---- Ticket Modal ----
 function closeModal() {
   $('ticketModal').classList.add('hidden');
 }
@@ -70,7 +165,7 @@ async function loadEvents(city = '') {
     const list = $('eventsList');
 
     if (!events.length) {
-      list.innerHTML = `<div class="surface-card"><p class="muted" style="margin:0">No published events found. Try clearing the search or create &amp; publish one in <strong>Create Event</strong>.</p></div>`;
+      list.innerHTML = `<div class="surface-card"><p class="muted" style="margin:0">No published events found. Sign up as an Organizer to publish one.</p></div>`;
       return;
     }
 
@@ -144,6 +239,11 @@ window.openEvent = async function openEvent(eventId) {
 };
 
 window.bookTier = async function bookTier(tierId) {
+  if (!authToken) {
+    closeModal();
+    showToast('Please sign in or create an account to book tickets.', true);
+    return openAuthModal('signup');
+  }
   const quantity = Number($(`qty-${tierId}`).value);
   try {
     const booking = await api('/api/bookings', {
@@ -170,7 +270,49 @@ $('clearFilterBtn').addEventListener('click', () => {
   loadEvents();
 });
 
-// ---- Tab 2: Manage Booking ----
+// ---- Tab 2: My Tickets & Booking Lookup ----
+async function loadMyBookings() {
+  const list = $('myBookingsList');
+  if (!authToken) {
+    list.innerHTML = `<div class="surface-card"><p class="muted" style="margin:0">Sign in to view all your tickets here.</p></div>`;
+    return;
+  }
+  try {
+    const { bookings } = await api('/api/bookings');
+    if (!bookings.length) {
+      list.innerHTML = `<div class="surface-card"><p class="muted" style="margin:0">You have no bookings yet. Browse events to reserve a seat!</p></div>`;
+      return;
+    }
+    list.innerHTML = bookings
+      .map(
+        (b) => `
+        <div class="surface-card" style="margin-bottom:0.85rem;display:flex;justify-content:space-between;align-items:center;gap:1rem">
+          <div>
+            <strong>${b.reference}</strong> &bull; ${b.quantity} seat(s) &bull; ${formatMoney(b.amountCents)}<br>
+            <span class="muted" style="font-size:0.82rem">${new Date(b.createdAt).toLocaleString()}</span>
+          </div>
+          <div class="inline-form">
+            <span class="badge ${b.status}">${b.status}</span>
+            <button class="btn-secondary" onclick="viewBookingRef('${b.reference}')">Manage</button>
+          </div>
+        </div>`,
+      )
+      .join('');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.viewBookingRef = async function viewBookingRef(ref) {
+  $('refInput').value = ref;
+  try {
+    const booking = await api(`/api/bookings/${encodeURIComponent(ref)}`);
+    renderBooking(booking);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
 function renderBooking(b) {
   const box = $('bookingResult');
   box.classList.remove('hidden');
@@ -183,7 +325,7 @@ function renderBooking(b) {
       Quantity: <strong>${b.quantity}</strong> &bull; Total: <strong style="color:var(--primary)">${formatMoney(b.amountCents)}</strong>
     </p>
     <p class="muted" style="font-size:0.88rem;margin:0">
-      Attendee: ${b.userId} &bull; Created: ${new Date(b.createdAt).toLocaleString()}
+      Created: ${new Date(b.createdAt).toLocaleString()}
     </p>
     ${
       b.status === 'pending'
@@ -203,12 +345,7 @@ function renderBooking(b) {
 
 $('lookupForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  try {
-    const booking = await api(`/api/bookings/${encodeURIComponent($('refInput').value.trim())}`);
-    renderBooking(booking);
-  } catch (err) {
-    showToast(err.message, true);
-  }
+  window.viewBookingRef($('refInput').value.trim());
 });
 
 window.payBooking = async function payBooking(reference) {
@@ -219,6 +356,7 @@ window.payBooking = async function payBooking(reference) {
     });
     showToast(`Payment confirmed for ${updated.reference}!`);
     renderBooking(updated);
+    loadMyBookings();
   } catch (err) {
     showToast(err.message, true);
   }
@@ -231,6 +369,7 @@ window.cancelBooking = async function cancelBooking(reference) {
     });
     showToast(`Booking ${updated.reference} cancelled. Seats released.`);
     renderBooking(updated);
+    loadMyBookings();
   } catch (err) {
     showToast(err.message, true);
   }
@@ -239,6 +378,7 @@ window.cancelBooking = async function cancelBooking(reference) {
 // ---- Tab 3: Organizer Studio ----
 $('createEventForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!authToken) return openAuthModal('signup');
   const fd = new FormData(e.target);
   try {
     const ev = await api('/api/events', {
@@ -261,6 +401,7 @@ $('createEventForm').addEventListener('submit', async (e) => {
 
 $('addTierForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!authToken) return openAuthModal('signup');
   const fd = new FormData(e.target);
   const eventId = fd.get('eventId').trim();
   try {
@@ -279,6 +420,7 @@ $('addTierForm').addEventListener('submit', async (e) => {
 });
 
 $('publishEventBtn').addEventListener('click', async () => {
+  if (!authToken) return openAuthModal('signup');
   const eventId = $('orgEventId').value.trim();
   if (!eventId) return showToast('Enter an Event ID first.', true);
   try {
@@ -290,4 +432,5 @@ $('publishEventBtn').addEventListener('click', async () => {
 });
 
 // Initial load
+renderAuthArea();
 loadEvents();

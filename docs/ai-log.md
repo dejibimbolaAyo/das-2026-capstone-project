@@ -37,3 +37,18 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What was wrong (or "nothing"):** My `build-5` branch initially didn't have the Build 4 service files because Build 4 had been committed on `build-3`, and I had an extra space in `" scripts"` in `package.json` that caused `npm test` to fail.
 - **What I changed:** Merged the Build 4 commits into `build-5`, fixed the `"scripts"` key in `package.json`, and verified all 136 tests and the oversell demo pass.
 
+## Build 6
+
+### Prompt 1: Build 6 frontend UI
+- **What I asked:** A browser frontend in `public/` (`index.html`, `styles.css`, `app.js`) wired to the existing REST API routes and `x-user-id` header for browsing/filtering events, booking tickets, paying/cancelling bookings, and creating/publishing events in an Organizer Studio.
+- **What came back:** Complete `public/index.html`, `public/styles.css`, and `public/app.js` using vanilla HTML/CSS/JS with zero external dependencies, served directly by `src/server.js`.
+- **What was wrong (or "nothing"):** Nothing—the UI connected cleanly to the SQLite-backed API after seeding the database.
+- **What I changed:** Verified the live site at `http://localhost:3000` and confirmed all 136 automated tests still pass.
+
+## Build 7
+
+### Prompt 1: Authentication, roles, and connected frontend
+- **What I asked:** Password hashing (`scrypt`), signed Bearer tokens (`HMAC-SHA256`), signup/login endpoints, role-based access control (`attendee`, `organizer`, `staff`), `GET /api/bookings`, frontend login/signup modal, and automated auth/role tests using zero external packages.
+- **What came back:** `src/lib/auth.js`, `src/services/authService.js`, `users` table in SQLite/memory repositories, Bearer token middleware in `src/http/routes.js`, updated `public/index.html` and `public/app.js`, and `test/auth.test.js`.
+- **What was wrong (or "nothing"):** A small syntax mismatch when adding `listMyBookings` to `bookingService.js` (function declaration style vs object method) and a plural filename typo (`authServices.js`).
+- **What I changed:** Fixed the syntax in `bookingService.js`, renamed the service file to `authService.js`, and verified all 139 tests pass.

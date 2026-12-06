@@ -1,18 +1,32 @@
-// Build 4: the API routes. Thin on purpose: read the request, call ONE service,
-// return the result. No business rules here.
-
 import { DomainError } from '../domain/errors.js';
+import { verifyToken } from '../lib/auth.js';
 
-// Until Build 7 (login), the caller says who they are with an x-user-id header.
-function userIdFrom(req, { required = true } = {}) {
+function authFrom(req, { required = true, roles = null } = {}) {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.trim() !== '') {
+    if (!authHeader.startsWith('Bearer ')) {
+      throw new DomainError('UNAUTHENTICATED', 'Authorization header must use Bearer token');
+    }
+    const token = authHeader.slice(7).trim();
+    const payload = verifyToken(token);
+    if (!payload) {
+      throw new DomainError('UNAUTHENTICATED', 'Invalid or expired token');
+    }
+    if (roles && !roles.includes(payload.role)) {
+      throw new DomainError('FORBIDDEN', `Requires role: ${roles.join(' or ')}`);
+    }
+    return { id: payload.sub, email: payload.email, name: payload.name, role: payload.role };
+  }
+
+  // Fallback for Build 4/5 tests using x-user-id
   const raw = req.headers['x-user-id'];
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (value === '') {
     if (!required) return undefined;
-    throw new DomainError('UNAUTHENTICATED', 'The x-user-id header is required');
+    throw new DomainError('UNAUTHENTICATED', 'Authentication required');
   }
   if (value.length > 100) throw new DomainError('VALIDATION', 'x-user-id is too long');
-  return value;
+  return { id: value, role: null };
 }
 
 function asObject(body) {
@@ -23,49 +37,74 @@ function asObject(body) {
   return body;
 }
 
-export function registerRoutes(router, { eventService, bookingService }) {
-  // ---- events ----
-  router.post('/api/events', async ({ req, body }) => ({
+export function registerRoutes(router, { authService, eventService, bookingService }) {
+  // ---- auth ----
+  router.post('/api/auth/signup', async ({ body }) => ({
     status: 201,
-    body: await eventService.createEvent(userIdFrom(req), asObject(body)),
+    body: await authService.signup(asObject(body)),
   }));
+
+  router.post('/api/auth/login', async ({ body }) => ({
+    body: await authService.login(asObject(body)),
+  }));
+
+  router.get('/api/auth/me', async ({ req }) => ({
+    body: { user: authFrom(req) },
+  }));
+
+  // ---- events ----
+  router.post('/api/events', async ({ req, body }) => {
+    const user = authFrom(req, { roles: ['organizer'] });
+    return { status: 201, body: await eventService.createEvent(user.id, asObject(body)) };
+  });
 
   router.get('/api/events', async ({ query }) => ({
     body: { events: await eventService.listEvents(Object.fromEntries(query)) },
   }));
 
-  router.get('/api/events/:id', async ({ req, params }) => ({
-    body: await eventService.getEvent(params.id, userIdFrom(req, { required: false })),
-  }));
+  router.get('/api/events/:id', async ({ req, params }) => {
+    const user = authFrom(req, { required: false });
+    return { body: await eventService.getEvent(params.id, user?.id) };
+  });
 
-  router.post('/api/events/:id/tiers', async ({ req, params, body }) => ({
-    status: 201,
-    body: await eventService.addTier(userIdFrom(req), params.id, asObject(body)),
-  }));
+  router.post('/api/events/:id/tiers', async ({ req, params, body }) => {
+    const user = authFrom(req, { roles: ['organizer'] });
+    return { status: 201, body: await eventService.addTier(user.id, params.id, asObject(body)) };
+  });
 
-  router.post('/api/events/:id/publish', async ({ req, params }) => ({
-    body: await eventService.publishEvent(userIdFrom(req), params.id),
-  }));
+  router.post('/api/events/:id/publish', async ({ req, params }) => {
+    const user = authFrom(req, { roles: ['organizer'] });
+    return { body: await eventService.publishEvent(user.id, params.id) };
+  });
 
-  router.post('/api/events/:id/unpublish', async ({ req, params }) => ({
-    body: await eventService.unpublishEvent(userIdFrom(req), params.id),
-  }));
+  router.post('/api/events/:id/unpublish', async ({ req, params }) => {
+    const user = authFrom(req, { roles: ['organizer'] });
+    return { body: await eventService.unpublishEvent(user.id, params.id) };
+  });
 
   // ---- bookings ----
-  router.post('/api/bookings', async ({ req, body }) => ({
-    status: 201,
-    body: await bookingService.book(userIdFrom(req), asObject(body)),
-  }));
+  router.get('/api/bookings', async ({ req }) => {
+    const user = authFrom(req);
+    return { body: { bookings: await bookingService.listMyBookings(user.id) } };
+  });
 
-  router.get('/api/bookings/:reference', async ({ req, params }) => ({
-    body: await bookingService.getBooking(userIdFrom(req), params.reference),
-  }));
+  router.post('/api/bookings', async ({ req, body }) => {
+    const user = authFrom(req);
+    return { status: 201, body: await bookingService.book(user.id, asObject(body)) };
+  });
 
-  router.post('/api/bookings/:reference/pay', async ({ req, params, body }) => ({
-    body: await bookingService.pay(userIdFrom(req), params.reference, asObject(body)),
-  }));
+  router.get('/api/bookings/:reference', async ({ req, params }) => {
+    const user = authFrom(req);
+    return { body: await bookingService.getBooking(user.id, params.reference) };
+  });
 
-  router.post('/api/bookings/:reference/cancel', async ({ req, params }) => ({
-    body: await bookingService.cancel(userIdFrom(req), params.reference),
-  }));
+  router.post('/api/bookings/:reference/pay', async ({ req, params, body }) => {
+    const user = authFrom(req);
+    return { body: await bookingService.pay(user.id, params.reference, asObject(body)) };
+  });
+
+  router.post('/api/bookings/:reference/cancel', async ({ req, params }) => {
+    const user = authFrom(req);
+    return { body: await bookingService.cancel(user.id, params.reference) };
+  });
 }

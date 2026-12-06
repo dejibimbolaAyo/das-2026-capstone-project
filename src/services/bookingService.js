@@ -62,6 +62,9 @@ export function createBookingService({ repo, payments }) {
   async function getBooking(userId, reference) {
     return loadOwnBooking(userId, reference);
   }
+  async function listMyBookings(userId) {
+      return repo.listBookingsByUser(userId);
+    }
 
   async function pay(userId, reference, input) {
     const booking = await loadOwnBooking(userId, reference);
@@ -91,3 +94,4 @@ export function createBookingService({ repo, payments }) {
 
   return { book, getBooking, pay, cancel };
 }
+

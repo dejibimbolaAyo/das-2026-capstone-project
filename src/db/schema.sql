@@ -35,3 +35,13 @@ CREATE TABLE IF NOT EXISTS bookings (
   created_at TEXT NOT NULL,
   paid_at TEXT
 );
+
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL CHECK (role IN ('attendee', 'organizer', 'staff')),
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);

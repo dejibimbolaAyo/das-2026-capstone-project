@@ -131,5 +131,54 @@ export function createSqliteRepository(db) {
       updateBookingStmt.run(patch.status ?? null, patch.paidAt ?? null, reference);
       return toBooking(getBookingStmt.get(reference));
     },
+
+    async saveUser(user) {
+      db.prepare(
+        `INSERT INTO users (id, name, email, role, password_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(user.id, user.name, user.email, user.role, user.passwordHash, user.createdAt);
+      return user;
+    },
+
+    async getUserByEmail(email) {
+      const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+      if (!row) return null;
+      return {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        role: row.role,
+        passwordHash: row.password_hash,
+        createdAt: row.created_at,
+      };
+    },
+
+    async getUserById(id) {
+      const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+      if (!row) return null;
+      return {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        role: row.role,
+        passwordHash: row.password_hash,
+        createdAt: row.created_at,
+      };
+    },
+
+    async listBookingsByUser(userId) {
+      const rows = db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC').all(userId);
+      return rows.map((r) => ({
+        reference: r.reference,
+        userId: r.user_id,
+        tierId: r.tier_id,
+        quantity: r.quantity,
+        amountCents: r.amount_cents,
+        status: r.status,
+        paymentId: r.payment_id ?? undefined,
+        createdAt: r.created_at,
+      }));
+    },
   };
 }
+

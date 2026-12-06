@@ -16,15 +16,11 @@
 
       <nav class="nav-links">
         <button class="nav-btn active" data-tab="browse">Browse Events</button>
-        <button class="nav-btn" data-tab="booking">My Bookings</button>
-        <button class="nav-btn" data-tab="organizer">Create Event</button>
+        <button class="nav-btn" data-tab="booking">My Tickets</button>
+        <button class="nav-btn" data-tab="organizer">Organizer</button>
       </nav>
 
-      <div class="user-pill">
-        <span class="user-dot"></span>
-        <label for="userIdInput">User:</label>
-        <input id="userIdInput" type="text" value="ada" placeholder="ada / org1" />
-      </div>
+      <div id="authArea" class="inline-form"></div>
     </div>
   </header>
 
@@ -67,20 +63,54 @@
     </div>
   </div>
 
-  <!-- TAB 2: MANAGE BOOKING -->
+  <!-- AUTH MODAL (LOGIN / SIGNUP) -->
+  <div id="authModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <button id="closeAuthModalBtn" class="modal-close" aria-label="Close">&times;</button>
+      <div class="btn-row" style="margin-bottom: 1.25rem;">
+        <button type="button" id="showLoginTab" class="btn-primary">Log In</button>
+        <button type="button" id="showSignupTab" class="btn-secondary">Sign Up</button>
+      </div>
+
+      <form id="loginForm" class="form-stack">
+        <h2>Welcome back</h2>
+        <label>Email <input name="email" type="email" required placeholder="you@example.com" /></label>
+        <label>Password <input name="password" type="password" required placeholder="••••••••" /></label>
+        <button type="submit" class="btn-primary">Log In</button>
+      </form>
+
+      <form id="signupForm" class="form-stack hidden">
+        <h2>Create an account</h2>
+        <label>Full Name <input name="name" required placeholder="Ada Lovelace" /></label>
+        <label>Email <input name="email" type="email" required placeholder="ada@example.com" /></label>
+        <label>Password <input name="password" type="password" minlength="6" required placeholder="At least 6 characters" /></label>
+        <label>Role
+          <select name="role">
+            <option value="attendee">Attendee (Browse &amp; Book)</option>
+            <option value="organizer">Organizer (Create &amp; Publish Events)</option>
+            <option value="staff">Staff (Check-in)</option>
+          </select>
+        </label>
+        <button type="submit" class="btn-primary">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TAB 2: MY TICKETS & BOOKING LOOKUP -->
   <section id="tab-booking" class="tab-panel hidden">
     <main class="container narrow">
       <div class="page-intro">
-        <h1>Manage Your Booking</h1>
-        <p class="muted">Enter your booking reference to complete payment or cancel and release your seats.</p>
+        <h1>My Tickets &amp; Bookings</h1>
+        <p class="muted">View your bookings, complete payment, or cancel to release seats.</p>
       </div>
 
       <form id="lookupForm" class="search-card">
-        <input id="refInput" type="text" placeholder="Enter booking reference (e.g. TKT-XXXXXX)" required />
+        <input id="refInput" type="text" placeholder="Lookup by reference (e.g. TKT-XXXXXX)" required />
         <button type="submit" class="btn-primary">Find Booking</button>
       </form>
 
-      <div id="bookingResult" class="surface-card hidden"></div>
+      <div id="bookingResult" class="surface-card hidden" style="margin-bottom: 1.5rem;"></div>
+      <div id="myBookingsList"></div>
     </main>
   </section>
 
@@ -89,7 +119,7 @@
     <main class="container">
       <div class="page-intro">
         <h1>Organizer Studio</h1>
-        <p class="muted">Create an event, configure ticket tiers, and publish it live. Switch the top-right <strong>User</strong> to <code>org1</code>.</p>
+        <p class="muted">Sign in with an <strong>Organizer</strong> account to create events, add ticket tiers, and publish them live.</p>
       </div>
 
       <div class="studio-grid">
