@@ -15,6 +15,7 @@ export function createMemoryRepository() {
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
   const waitlist = new Map(); // entryId -> waitlist entry, in the order people joined
   const ACTIVE_ENTRY = new Set(['waiting', 'offered']);
+  const staffAssignments = []; // { eventId, userId, assignedAt }, in the order they were made
 
   return {
     async insertUser(user) {
@@ -45,8 +46,16 @@ export function createMemoryRepository() {
     async listEvents() {
       return [...events.values()].map(copy);
     },
-    async listEventsByOrganizer(organizerId) {
-      return [...events.values()].filter((event) => event.organizerId === organizerId).map(copy);
+    // Newest first, the same order as sqlite.js.
+    async listEventsByOrganizerPage(organizerId, { limit, offset }) {
+      return [...events.values()]
+        .filter((event) => event.organizerId === organizerId)
+        .reverse()
+        .slice(offset, offset + limit)
+        .map(copy);
+    },
+    async countEventsByOrganizer(organizerId) {
+      return [...events.values()].filter((event) => event.organizerId === organizerId).length;
     },
 
     async insertTier(tier) {
@@ -91,6 +100,16 @@ export function createMemoryRepository() {
       // Newest first, the same order as sqlite.js.
       return [...bookings.values()].filter((booking) => booking.userId === userId).reverse().map(copy);
     },
+    async listBookingsForUserPage(userId, { limit, offset }) {
+      return [...bookings.values()]
+        .filter((booking) => booking.userId === userId)
+        .reverse()
+        .slice(offset, offset + limit)
+        .map(copy);
+    },
+    async countBookingsForUser(userId) {
+      return [...bookings.values()].filter((booking) => booking.userId === userId).length;
+    },
     async listPendingBookingsCreatedAtOrBefore(cutoff) {
       return [...bookings.values()]
         .filter((booking) => booking.status === 'pending' && booking.createdAt <= cutoff)
@@ -103,6 +122,29 @@ export function createMemoryRepository() {
       if (bookings.get(booking.reference)?.status !== fromStatus) return undefined;
       bookings.set(booking.reference, copy(booking));
       return copy(booking);
+    },
+
+    // The same contract as sqlite.js.
+    async assignStaff(assignment) {
+      const exists = staffAssignments.some(
+        (existing) => existing.eventId === assignment.eventId && existing.userId === assignment.userId,
+      );
+      if (exists) return false;
+      staffAssignments.push(copy(assignment));
+      return true;
+    },
+    async isStaffAssigned(eventId, userId) {
+      return staffAssignments.some((existing) => existing.eventId === eventId && existing.userId === userId);
+    },
+    async listStaffForEvent(eventId) {
+      return staffAssignments
+        .filter((assignment) => assignment.eventId === eventId)
+        .map((assignment) => copy(users.get(assignment.userId)));
+    },
+    async listEventsForStaff(userId) {
+      return staffAssignments
+        .filter((assignment) => assignment.userId === userId)
+        .map((assignment) => copy(events.get(assignment.eventId)));
     },
 
     async insertWaitlistEntry(entry) {
@@ -119,6 +161,16 @@ export function createMemoryRepository() {
     },
     async listWaitlistForUser(userId) {
       return [...waitlist.values()].filter((entry) => entry.userId === userId).reverse().map(copy);
+    },
+    async listWaitlistForUserPage(userId, { limit, offset }) {
+      return [...waitlist.values()]
+        .filter((entry) => entry.userId === userId)
+        .reverse()
+        .slice(offset, offset + limit)
+        .map(copy);
+    },
+    async countWaitlistForUser(userId) {
+      return [...waitlist.values()].filter((entry) => entry.userId === userId).length;
     },
     async findFirstWaitingEntry(tierId) {
       return copy([...waitlist.values()].find((entry) => entry.tierId === tierId && entry.status === 'waiting'));

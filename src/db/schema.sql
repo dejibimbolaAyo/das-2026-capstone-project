@@ -56,7 +56,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   -- Build 8: what went back to the card, and when an unpaid hold ran out.
   -- connection.js adds these two to a database made before Build 8.
   refund_cents  INTEGER CHECK (refund_cents IS NULL OR (typeof(refund_cents) = 'integer' AND refund_cents >= 0)),
-  expired_at    TEXT
+  expired_at    TEXT,
+  -- Build 9: when staff scanned the ticket at the door.
+  checked_in_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS ticket_tiers_event_id ON ticket_tiers (event_id);
@@ -82,3 +84,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS waitlist_one_active_entry
   ON waitlist_entries (tier_id, user_id) WHERE status IN ('waiting', 'offered');
 CREATE INDEX IF NOT EXISTS waitlist_tier_status ON waitlist_entries (tier_id, status);
 CREATE INDEX IF NOT EXISTS waitlist_user_id ON waitlist_entries (user_id);
+
+-- Build 9: which staff may check people in at which event.
+CREATE TABLE IF NOT EXISTS event_staff (
+  event_id     TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+  user_id      TEXT NOT NULL REFERENCES users (id),
+  assigned_at  TEXT NOT NULL,
+  PRIMARY KEY (event_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS event_staff_user_id ON event_staff (user_id);

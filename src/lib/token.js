@@ -11,7 +11,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const sign = (data, secret) => createHmac('sha256', secret).update(data).digest();
 
-function requireSecret(secret) {
+export function requireSecret(secret) {
   if (typeof secret !== 'string' || secret.length < 16) {
     throw new TypeError('The signing secret must be a string of at least 16 characters');
   }
