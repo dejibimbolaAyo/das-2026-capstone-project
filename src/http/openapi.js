@@ -533,6 +533,7 @@ export const openApiDocument = {
           amountCents: { type: 'integer', description: 'Tier price times quantity.' },
           status: { type: 'string', enum: ['pending', 'paid', 'cancelled', 'refunded', 'checked_in'] },
           createdAt: { type: 'string', format: 'date-time' },
+          holdUntil: { type: 'string', format: 'date-time', description: 'Deadline for an unpaid booking hold.' },
           paidAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time' },
         },
