@@ -19,13 +19,13 @@ function readFilters() {
 }
 
 function card(event) {
-  const prices = event.tiers.map((t) => t.priceCents);
-  const left = event.tiers.reduce((sum, t) => sum + t.seatsLeft, 0);
+  const minPrice = event.minPriceCents;
+  const left = event.seatsLeft;
   return el('li', { class: 'card' }, [
     el('h2', {}, [el('a', { href: `/event?id=${encodeURIComponent(event.id)}`, text: event.title })]),
     el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
     el('p', { class: 'meta', text: formatDate(event.startsAt) }),
-    el('p', { class: 'price', text: `From ${formatMoney(Math.min(...prices))}` }),
+    el('p', { class: 'price', text: minPrice === null ? 'No ticket price yet' : `From ${formatMoney(minPrice)}` }),
     left === 0
       ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
       : el('p', { class: 'meta', text: `${left} seats left` }),

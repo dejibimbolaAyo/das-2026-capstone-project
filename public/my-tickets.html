@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Tickets | Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="/">Ticketing</a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/login.html">Login</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>My Tickets</h1>
+    <p>View your event bookings and payment status.</p>
+
+    <section id="tickets-list" aria-live="polite">
+      <p>Loading your tickets...</p>
+    </section>
+
+    <p id="page-message" role="status"></p>
+  </main>
+
+  <script type="module" src="/js/pages/my-ticket.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up | Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a href="/">Ticketing</a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/login.html">Login</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1>Create an account</h1>
+      <p>Register to book or organize events.</p>
+
+      <form id="signup-form">
+        <label for="name">Full name</label>
+        <input id="name" name="name" type="text" required>
+
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password"
+          minlength="8" required>
+
+        <label for="role">Account type</label>
+        <select id="role" name="role" required>
+          <option value="attendee">Attendee</option>
+          <option value="organizer">Organizer</option>
+        </select>
+
+        <button type="submit">Create account</button>
+      </form>
+
+      <p id="form-message" role="status"></p>
+      <p>Already have an account? <a href="/login.html">Log in</a></p>
+    </section>
+  </main>
+
+  <script type="module" src="/js/pages/signup.js"></script>
+</body>
+</html>
