@@ -1,5 +1,3 @@
-const DEFAULT_HOLD_MS = 10 * 60 * 1000;
-
 export async function runMaintenance({
   repository,
   waitlistService,
