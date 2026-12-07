@@ -26,7 +26,7 @@ export function createTicketingServer({
   const waitlistService = createWaitlistService({ repository, now });
   const bookingService = createBookingService({ repository, paymentGateway, waitlistService, now });
   const authService = createAuthService({ repository, authSecret });
-  const router = registerApiRoutes(new Router(), { eventService, bookingService, waitlistService, authService, authSecret, now });
+  const router = registerApiRoutes(new Router(), { eventService, bookingService, waitlistService, authService, authSecret });
   const server = createAppServer({ router });
   server.waitlistService = waitlistService;
   return server;
