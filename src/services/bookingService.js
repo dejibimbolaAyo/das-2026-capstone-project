@@ -102,9 +102,15 @@ export function createBookingService({ repository, paymentGateway, waitlistServi
 
     async pay(actorId, reference, input) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
-      assertTransition(booking.status, 'paid');
-      if (booking.holdUntil && now().getTime() >= new Date(booking.holdUntil).getTime()) {
-        const expired = { ...booking, status: 'cancelled', cancelledAt: now().toISOString(), holdUntil: null };
+      const currentTime = now();
+      const holdExpired = booking.holdUntil && currentTime.getTime() >= new Date(booking.holdUntil).getTime();
+      const expiredCancellation = booking.status === 'cancelled' && holdExpired &&
+        booking.cancelledAt && new Date(booking.cancelledAt).getTime() >= new Date(booking.holdUntil).getTime();
+      if (expiredCancellation) {
+        throw new DomainError('BOOKING_EXPIRED', 'This booking hold has expired. Please book again.');
+      }
+      if (booking.status === 'pending' && holdExpired) {
+        const expired = { ...booking, status: 'cancelled', cancelledAt: currentTime.toISOString() };
         const updated = await repository.updateBooking(expired, 'pending');
         if (updated) {
           await repository.releaseSeats(booking.tierId, booking.quantity);
@@ -112,6 +118,7 @@ export function createBookingService({ repository, paymentGateway, waitlistServi
         }
         throw new DomainError('BOOKING_EXPIRED', 'This booking hold has expired. Please book again.');
       }
+      assertTransition(booking.status, 'paid');
 
       const paymentToken = requireText(input?.paymentToken, 'paymentToken');
 
