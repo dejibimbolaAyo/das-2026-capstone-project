@@ -23,6 +23,15 @@ test('refund is 100% when event is exactly 7 days away', () => {
   });
 });
 
+test('refund is 50% when event is 6 days and 23 hours away', () => {
+  const result = calculateRefund({
+    amountCents: 10001,
+    eventStartsAt: eventAfter(7 - 1 / 24),
+    now,
+  });
+  assert.deepEqual(result, { refundCents: 5000, percentage: 50 });
+});
+
 test('refund is 50% when event is exactly 2 days away', () => {
   const result = calculateRefund({
     amountCents: 10001,
@@ -34,6 +43,15 @@ test('refund is 50% when event is exactly 2 days away', () => {
     refundCents: 5000,
     percentage: 50,
   });
+});
+
+test('refund is 0% when event is 1 day and 23 hours away', () => {
+  const result = calculateRefund({
+    amountCents: 10000,
+    eventStartsAt: eventAfter(2 - 1 / 24),
+    now,
+  });
+  assert.deepEqual(result, { refundCents: 0, percentage: 0 });
 });
 
 test('refund is 0% when event is less than 2 days away', () => {
