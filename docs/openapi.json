@@ -754,7 +754,7 @@
             }
           },
           "409": {
-            "description": "The booking is already paid or cancelled. Possible codes: `INVALID_TRANSITION`.",
+            "description": "The booking is already paid, cancelled, or its hold expired. Possible codes: `INVALID_TRANSITION`, `BOOKING_EXPIRED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -771,8 +771,8 @@
         "tags": [
           "Bookings"
         ],
-        "summary": "Cancel an unpaid booking",
-        "description": "Cancels a `pending` booking and gives its seats back. Paid bookings need a refund, which arrives in Build 8.",
+        "summary": "Cancel a booking and apply the refund policy",
+        "description": "Cancels a pending booking and releases its hold, or refunds a paid booking according to the time remaining before the event starts. Seats are released once, and any waitlist offer is created after release. (Build 8)",
         "operationId": "cancel",
         "security": [
           {
@@ -832,7 +832,7 @@
             }
           },
           "409": {
-            "description": "The booking is paid or already cancelled. Possible codes: `INVALID_STATE`, `INVALID_TRANSITION`.",
+            "description": "The booking cannot be cancelled, or the event has already started. Possible codes: `INVALID_STATE`, `INVALID_TRANSITION`, `EVENT_STARTED`.",
             "content": {
               "application/json": {
                 "schema": {
