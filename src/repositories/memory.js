@@ -113,6 +113,11 @@ export function createMemoryRepository() {
       return copy([...waitlistEntries.values()].find((item) =>
         item.tierId === tierId && item.userId === userId && ['waiting', 'offered'].includes(item.status)));
     },
+    async listWaitlistForUser(userId) {
+      return [...waitlistEntries.values()]
+        .filter((item) => item.userId === userId && ['waiting', 'offered'].includes(item.status))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(copy);
+    },
     async listWaitlistForTier(tierId) {
       return [...waitlistEntries.values()]
         .filter((item) => item.tierId === tierId && item.status === 'waiting')
