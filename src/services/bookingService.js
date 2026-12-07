@@ -11,7 +11,7 @@ function toPublicBooking(booking) {
   return visible;
 }
 
-export function createBookingService({ repository, paymentGateway, now = () => new Date() }) {
+export function createBookingService({ repository, paymentGateway, waitlistService, now = () => new Date(), holdMs = 10 * 60 * 1000 }) {
   async function getOwnBooking(actorId, reference) {
     const booking = await repository.findBookingByReference(String(reference).toUpperCase());
     if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
@@ -62,6 +62,7 @@ export function createBookingService({ repository, paymentGateway, now = () => n
         amountCents: tier.priceCents * quantity,
         status: 'pending',
         createdAt: now().toISOString(),
+        holdUntil: new Date(now().getTime() + holdMs).toISOString(),
       };
 
       try {
@@ -102,6 +103,15 @@ export function createBookingService({ repository, paymentGateway, now = () => n
     async pay(actorId, reference, input) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
       assertTransition(booking.status, 'paid');
+      if (booking.holdUntil && now().getTime() >= new Date(booking.holdUntil).getTime()) {
+        const expired = { ...booking, status: 'cancelled', cancelledAt: now().toISOString(), holdUntil: null };
+        const updated = await repository.updateBooking(expired, 'pending');
+        if (updated) {
+          await repository.releaseSeats(booking.tierId, booking.quantity);
+          await waitlistService?.offerNext(booking.tierId);
+        }
+        throw new DomainError('BOOKING_EXPIRED', 'This booking hold has expired. Please book again.');
+      }
 
       const paymentToken = requireText(input?.paymentToken, 'paymentToken');
 
@@ -120,6 +130,7 @@ export function createBookingService({ repository, paymentGateway, now = () => n
         status: 'paid',
         chargeId: charge.chargeId,
         paidAt: now().toISOString(),
+        holdUntil: null,
       };
 
       const updated = await repository.updateBooking(paid, 'pending');
@@ -149,6 +160,7 @@ if (!updated) {
 }
 
 await repository.releaseSeats(booking.tierId, booking.quantity);
+await waitlistService?.offerNext(booking.tierId);
 
 return toPublicBooking(updated);
 }
@@ -191,6 +203,7 @@ if (!updated) {
 }
 
 await repository.releaseSeats(booking.tierId, booking.quantity);
+      await waitlistService?.offerNext(booking.tierId);
 
       return {
         ...toPublicBooking(updated),
