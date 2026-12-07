@@ -12,33 +12,48 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { createBooking } from '../api/api.js';
+import { createBooking, joinWaitlist } from '../api/api.js';
 import { formatMoney } from '../lib/format.js';
 
 export default function TicketForm({ event, onBooked }) {
   const firstAvailable = event.tiers.find((t) => t.seatsLeft > 0);
-  const [tierId, setTierId] = useState(firstAvailable?.id ?? '');
+  const [tierId, setTierId] = useState(firstAvailable?.id ?? event.tiers[0]?.id ?? '');
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [waitlistMessages, setWaitlistMessages] = useState({});
 
-  if (!firstAvailable) return <Alert severity="info">This event is sold out.</Alert>;
-
-  // Everything below is calculated from state, never stored.
   const tier = event.tiers.find((t) => t.id === tierId);
-  const max = Math.min(10, tier.seatsLeft);
+  const max = tier?.seatsLeft > 0 ? Math.min(10, tier.seatsLeft) : 10;
   const invalid = !Number.isInteger(quantity) || quantity < 1 || quantity > max;
-  const totalCents = invalid ? 0 : tier.priceCents * quantity;
+  const totalCents = invalid || !tier || tier.seatsLeft === 0 ? 0 : tier.priceCents * quantity;
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (invalid) return;
+    if (invalid || !tier || tier.seatsLeft === 0) return;
     setBusy(true);
     setError('');
     try {
       onBooked(await createBooking({ tierId, quantity }));
     } catch (err) {
       setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  async function handleJoinWaitlist(waitlistTier) {
+    setBusy(true);
+    setError('');
+    setWaitlistMessages((current) => ({ ...current, [waitlistTier.id]: '' }));
+    try {
+      const result = await joinWaitlist({ tierId: waitlistTier.id, quantity });
+      setWaitlistMessages((current) => ({
+        ...current,
+        [waitlistTier.id]: `You are on the waitlist at position ${result.position}.`,
+      }));
+    } catch (err) {
+      setWaitlistMessages((current) => ({ ...current, [waitlistTier.id]: err.message }));
+    } finally {
       setBusy(false);
     }
   }
@@ -79,15 +94,28 @@ export default function TicketForm({ event, onBooked }) {
           sx={{ maxWidth: 200 }}
         />
 
-        <Typography variant="h6" aria-live="polite">
-          Total: {formatMoney(totalCents)}
-        </Typography>
+        {event.tiers.filter((t) => t.seatsLeft === 0).map((t) => (
+          <Stack key={t.id} spacing={1}>
+            <Button variant="outlined" disabled={busy || invalid} onClick={() => handleJoinWaitlist(t)}>
+              Join waitlist · {t.name}
+            </Button>
+            {waitlistMessages[t.id] && <Alert severity={waitlistMessages[t.id].startsWith('You are') ? 'success' : 'info'}>{waitlistMessages[t.id]}</Alert>}
+          </Stack>
+        ))}
 
-        {error && <Alert severity="error">{error}</Alert>}
-
-        <Button type="submit" variant="contained" size="large" disabled={invalid || busy}>
-          {busy ? 'Reserving…' : 'Book tickets'}
-        </Button>
+        {firstAvailable ? (
+          <>
+            <Typography variant="h6" aria-live="polite">
+              Total: {formatMoney(totalCents)}
+            </Typography>
+            {error && <Alert severity="error">{error}</Alert>}
+            <Button type="submit" variant="contained" size="large" disabled={invalid || busy || !tier || tier.seatsLeft === 0}>
+              {busy ? 'Reserving…' : 'Book tickets'}
+            </Button>
+          </>
+        ) : (
+          <Alert severity="info">All ticket tiers are sold out. Join a waitlist above to be notified when seats are released.</Alert>
+        )}
       </Stack>
     </Paper>
   );
