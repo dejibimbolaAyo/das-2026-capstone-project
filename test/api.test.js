@@ -474,11 +474,12 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       });
 
       it('expires an offer and passes the held seat to the next person in FIFO order', async () => {
-        const { tier } = await publishedEventWithTier({ capacity: 1 });
+        const { event, tier } = await publishedEventWithTier({ capacity: 1 });
         const held = (await book(ADA, tier.id, 1)).body;
         const first = await call('POST', '/api/waitlist', { user: BAYO, body: { tierId: tier.id, quantity: 1 } });
         await call('POST', '/api/waitlist', { user: CHIDI, body: { tierId: tier.id, quantity: 1 } });
         await call('POST', `/api/bookings/${held.reference}/cancel`, { user: ADA });
+        assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 0);
 
         fakeNow = new Date(fakeNow.getTime() + 16 * 60 * 1000);
         assertError(
