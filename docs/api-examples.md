@@ -151,8 +151,48 @@ Make a second booking (step 6) and cancel it. Its seats go back to the tier.
 curl -s -X POST http://localhost:3000/api/bookings/$REF/cancel -H 'x-user-id: ada'
 ```
 
-`200` with `"status":"cancelled"`. A paid booking gets `409 INVALID_STATE`:
-cancelling paid bookings means refunds, which arrive in Build 8.
+`200` with `"status":"cancelled"`. Pending bookings hold seats for 10 minutes; after that, the maintenance job cancels the booking and releases its seats. A late payment returns `409 BOOKING_EXPIRED`.
+
+## 10. Join the waitlist (attendee)
+
+This endpoint accepts a sold-out tier only. It rejects a tier with seats left
+(`NOT_SOLD_OUT`) and a duplicate active entry (`ALREADY_ON_WAITLIST`).
+
+```bash
+curl -s -X POST http://localhost:3000/api/waitlist \
+  -H 'content-type: application/json' -H 'x-user-id: bayo' \
+  -d "{\"tierId\":\"$TIER_ID\",\"quantity\":1}"
+```
+
+List your active entries and offers:
+
+```bash
+curl -s http://localhost:3000/api/waitlist -H 'x-user-id: bayo'
+```
+
+When seats are released, the first eligible attendee receives a 15-minute offer.
+Accept it using the entry id returned by the list:
+
+```bash
+curl -s -X POST http://localhost:3000/api/waitlist/ENTRY_ID/accept -H 'x-user-id: bayo'
+```
+
+A successful acceptance creates a pending booking. Pay it before its 10-minute
+hold expires. An expired offer returns `409 OFFER_EXPIRED` and passes seats to
+the next person in FIFO order.
+
+## 11. Cancel a paid booking (attendee)
+
+The refund is calculated from the time remaining before the event starts:
+7 days or more = 100%; 2 days or more = 50%; under 2 days = 0%. Seats are
+released after a successful refund, including a zero-value refund.
+
+```bash
+curl -s -X POST http://localhost:3000/api/bookings/$REF/cancel -H 'x-user-id: ada'
+```
+
+The response includes `status: refunded`, `refundCents` and `refundPercentage`.
+A second cancellation is rejected and cannot release seats again.
 
 ## Health check
 
