@@ -67,7 +67,7 @@ Tickets use signed QR data for validation. Staff check-in is restricted to assig
 
 The project uses automated unit, integration and API tests. Coverage includes domain rules, API behavior, SQLite repository behavior, booking capacity and overselling, refunds, waitlist ordering, timed expiry, QR validation and check-in.
 
-**Recorded CI evidence:** GitHub Actions run **47786376454** completed successfully for the Build 8 pull-request head. The recorded run passed **213 tests with 0 failures**, installed the frontend dependencies with `npm ci`, and completed the frontend production build.
+**Recorded CI evidence:** GitHub Actions run **47786376454** completed successfully for the Build 8 implementation before the final documentation-only submission files were added. That run passed **213 tests with 0 failures**, installed the frontend dependencies with `npm ci`, and completed the frontend production build. Check the pull request's latest Checks tab for a fresh run covering the final documentation commits.
 
 The evidence document in `docs/test-evidence.md` explains how to open the run and capture screenshots for the submission folder.
 
