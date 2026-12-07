@@ -44,3 +44,9 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+## Build 8
+
+### Prompt 1: Refund policy and payment refunds (retrospective record)
+- **What I asked:** Implement the time-based refund policy from `docs/build-8.md`, integrate mock refunds into paid-booking cancellation, make booking updates compare-and-set so seats are released once, and add unit/API tests.
+- **What came back:** A pure refund calculator, mock refund support with idempotency keys, paid-booking refund handling, compare-and-set updates in both repositories, and refund tests.
+- **What was wrong (or "nothing"):** The first GitHub Actions run exposed that the API test fixture used an event date that had already passed (5 December 2026), so the refund correctly returned `EVENT_STARTED`. Updated the shared fixture to a future date. The CI run then passed all 203 tests. Remaining Build 8 work is still outstanding: persistent FIFO waitlist entries and timed offers, offer expiry/acceptance, automatic pending-booking expiry, UI refund preview/waitlist actions/countdown, and the debugging exercise write-up.
