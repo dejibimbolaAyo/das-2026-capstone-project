@@ -44,3 +44,18 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+## Build 6
+
+### Prompt 1: Build 6 prompt (docs/build-6.md)
+- **What I asked:** Connect the event discovery, event details, ticket selection, checkout and payment experience to the backend, including searching, filtering, sorting and booking validation.
+- **What came back:** The event browsing and booking frontend, including event cards, search and filters, event details, ticket selection, checkout and mock payment.
+- **What was wrong (or "nothing"):** During browser testing, I verified that event search, city and price filters, sorting, ticket selection, quantity limits, checkout, payment decline and successful mock payment worked. The test suite passed all 194 tests.
+
+## Build 7
+
+### Prompt 1: Build 7 prompt (docs/build-7.md)
+- **What I asked:** Implement secure signup and login, password hashing, signed tokens, role-based access, booking and event ownership checks, and connect the frontend to the real API.
+- **What came back:** Password and token utilities, authentication services and guards, protected API routes, frontend signup and login pages, My Tickets, Organizer Dashboard, and a fetch-based API client.
+- **What was wrong (or "nothing"):** The homepage expected each event to contain a `tiers` array, but the real API returned event summaries with `minPriceCents` and `seatsLeft`. This caused a JavaScript error, so I corrected the homepage to use the actual API response. The My Tickets page also referenced the wrong JavaScript filename, which caused a 404; I corrected the script path. I verified signup, login, event publishing, booking, payment and ticket display in the browser. All 194 tests passed.
+- **Rules I was unsure about:** The AI prompt says another attendee accessing someone else's booking should receive `NOT_FOUND`, while S13 says `FORBIDDEN`. I followed S13 and used `FORBIDDEN`. The prompt also mentions `src/routes/auth.js`, but the project implements authentication routes in `src/http/routes.js`.
+-
