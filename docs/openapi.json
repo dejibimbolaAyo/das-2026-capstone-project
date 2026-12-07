@@ -22,6 +22,10 @@
     },
     {
       "name": "System"
+    },
+    {
+      "name": "Waitlist",
+      "description": "FIFO waitlist entries and timed seat offers."
     }
   ],
   "paths": {
@@ -839,6 +843,210 @@
           }
         }
       }
+    },
+    "/api/waitlist": {
+      "get": {
+        "tags": [
+          "Waitlist"
+        ],
+        "summary": "My waitlist entries",
+        "operationId": "listMyWaitlist",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your active waitlist entries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WaitlistEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is edited or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role is not allowed to do this, or the thing is not yours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Waitlist"
+        ],
+        "summary": "Join a sold-out ticket waitlist",
+        "operationId": "joinWaitlist",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWaitlistEntry"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Your place in the FIFO queue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The input is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is edited or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist (or is a draft you cannot see).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The tier is not sold out or you are already queued. Possible codes: `NOT_SOLD_OUT`, `ALREADY_ON_WAITLIST`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/waitlist/{id}/accept": {
+      "post": {
+        "tags": [
+          "Waitlist"
+        ],
+        "summary": "Accept a timed waitlist offer",
+        "operationId": "acceptWaitlistOffer",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "A pending booking created from the held seats.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is edited or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role is not allowed to do this, or the thing is not yours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist (or is a draft you cannot see).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The offer has expired or is no longer available. Possible codes: `OFFER_EXPIRED`, `INVALID_STATE`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1073,6 +1281,56 @@
             "format": "date-time"
           },
           "cancelledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "holdUntil": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Deadline for an unpaid booking hold."
+          }
+        }
+      },
+      "NewWaitlistEntry": {
+        "type": "object",
+        "required": [
+          "tierId",
+          "quantity"
+        ],
+        "properties": {
+          "tierId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        }
+      },
+      "WaitlistEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tierId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "offered"
+            ]
+          },
+          "position": {
+            "type": "integer"
+          },
+          "offerExpiresAt": {
             "type": "string",
             "format": "date-time"
           }
