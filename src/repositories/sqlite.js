@@ -128,6 +128,9 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     findActiveWaitlistEntry: db.prepare(
       "SELECT * FROM waitlist_entries WHERE tier_id = ? AND user_id = ? AND status IN ('waiting', 'offered') ORDER BY created_at LIMIT 1",
     ),
+    listWaitlistForUser: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE user_id = ? AND status IN ('waiting', 'offered') ORDER BY created_at DESC, rowid DESC",
+    ),
     listWaitlistForTier: db.prepare(
       "SELECT * FROM waitlist_entries WHERE tier_id = ? AND status = 'waiting' ORDER BY created_at, rowid",
     ),
@@ -267,6 +270,9 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     },
     async findActiveWaitlistEntry(tierId, userId) {
       return toWaitlistEntry(sql.findActiveWaitlistEntry.get(tierId, userId));
+    },
+    async listWaitlistForUser(userId) {
+      return sql.listWaitlistForUser.all(userId).map(toWaitlistEntry);
     },
     async listWaitlistForTier(tierId) {
       return sql.listWaitlistForTier.all(tierId).map(toWaitlistEntry);
