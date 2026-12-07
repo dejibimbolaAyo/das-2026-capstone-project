@@ -10,7 +10,7 @@ import { openDatabase } from '../db/connection.js';
 // Rows use snake_case columns; the rest of the app uses camelCase objects.
 // Empty optional columns (NULL) are left out, the same as in memory.js.
 function withoutNulls(record) {
-  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== null));
+  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== null && value !== undefined));
 }
 
 const toUser = (row) =>
