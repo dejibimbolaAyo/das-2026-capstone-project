@@ -118,7 +118,11 @@ export function createWaitlistService({
       try {
         const saved = await repository.insertBooking(booking);
         await repository.updateWaitlistEntry({ ...accepted, bookingReference: saved.reference }, 'accepted');
-        return saved;
+        const publicBooking = { ...saved };
+        delete publicBooking.id;
+        delete publicBooking.userId;
+        delete publicBooking.chargeId;
+        return publicBooking;
       } catch (error) {
         await repository.releaseSeats(entry.tierId, entry.quantity);
         await offerNext(entry.tierId);
