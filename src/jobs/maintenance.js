@@ -16,7 +16,6 @@ export async function runMaintenance({
       ...booking,
       status: 'cancelled',
       cancelledAt: nowIso,
-      holdUntil: null,
     };
     const updated = await repository.updateBooking(cancelled, 'pending');
     if (!updated) continue;
