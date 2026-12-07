@@ -21,3 +21,9 @@ jobs:
           node-version: "22.13"
       - name: Run test suite
         run: npm test
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: event-ui
+      - name: Build frontend
+        run: npm run build
+        working-directory: event-ui
