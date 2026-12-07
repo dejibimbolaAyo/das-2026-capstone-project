@@ -96,7 +96,7 @@ export default function TicketForm({ event, onBooked }) {
 
         {event.tiers.filter((t) => t.seatsLeft === 0).map((t) => (
           <Stack key={t.id} spacing={1}>
-            <Button variant="outlined" disabled={busy || invalid} onClick={() => handleJoinWaitlist(t)}>
+            <Button type="button" variant="outlined" disabled={busy || invalid} onClick={() => handleJoinWaitlist(t)}>
               Join waitlist · {t.name}
             </Button>
             {waitlistMessages[t.id] && <Alert severity={waitlistMessages[t.id].startsWith('You are') ? 'success' : 'info'}>{waitlistMessages[t.id]}</Alert>}
