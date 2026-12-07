@@ -11,7 +11,6 @@
 
 1. **Group Leader:** Famuyiwa Oluwaseun
 
-
 ### Project repository
 
 https://github.com/otechhub7-ctrl/das-2026-capstone-project
@@ -20,6 +19,10 @@ https://github.com/otechhub7-ctrl/das-2026-capstone-project
 
 https://github.com/dejibimbolaAyo/das-2026-capstone-project/pull/58
 
+### Google Drive submission folder
+
+https://drive.google.com/drive/folders/1smzEfDeQ3qqaivgwj7aqM4egBcsJQsd4?usp=drive_link
+
 ### Submission contents
 
 - Project report
@@ -27,5 +30,4 @@ https://github.com/dejibimbolaAyo/das-2026-capstone-project/pull/58
 - Technical documentation
 - Automated test evidence
 - GitHub repository link
-- Google Drive sharing link: [Paste the Anyone with the link — Viewer URL here]
-
+- Google Drive submission folder
