@@ -40,6 +40,7 @@ const STATUS_BY_CODE = {
   OFFER_EXPIRED: 409,
   NOT_SOLD_OUT: 409,
   ALREADY_ON_WAITLIST: 409,
+  EVENT_STARTED: 409,
 };
 
 function sendJson(response, status, body) {
