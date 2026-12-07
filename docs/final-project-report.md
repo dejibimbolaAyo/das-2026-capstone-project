@@ -108,4 +108,4 @@ The project brings together frontend development, API design, persistence, authe
 
 - Student repository: https://github.com/otechhub7-ctrl/das-2026-capstone-project
 - Build 8 pull request: https://github.com/dejibimbolaAyo/das-2026-capstone-project/pull/58
-- Official course repository: https://github.com/de jibimbolaAyo/das-2026-capstone-project
+- Official course repository: https://github.com/dejibimbolaAyo/das-2026-capstone-project
