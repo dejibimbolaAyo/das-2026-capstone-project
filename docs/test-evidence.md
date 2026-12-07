@@ -2,7 +2,7 @@
 
 ## Recorded continuous-integration result
 
-The GitHub Actions run recorded for the latest verified Build 8 pull-request head completed successfully.
+The GitHub Actions run below completed successfully for the Build 8 implementation before the final documentation-only submission files were added. Check the pull request's latest Checks tab for a fresh run covering the final documentation commits.
 
 - **Workflow run ID:** 47786376454
 - **Result:** Success
