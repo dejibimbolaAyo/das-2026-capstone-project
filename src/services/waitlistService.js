@@ -101,11 +101,8 @@ export function createWaitlistService({
       if (!accepted) throw new DomainError('OFFER_EXPIRED', 'This waitlist offer is no longer available');
 
       const tier = await repository.findTier(entry.tierId);
-      const reference = (() => {
-        let value;
-        do { value = referenceCode(); } while (false);
-        return value;
-      })();
+      let reference;
+      do { reference = referenceCode(); } while (await repository.findBookingByReference(reference));
       const booking = {
         id: newId(),
         reference,
