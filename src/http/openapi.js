@@ -52,6 +52,7 @@ export const openApiDocument = {
     { name: 'Accounts', description: 'Sign up, log in and say who you are.' },
     { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
     { name: 'Bookings', description: 'Attendees book, pay and cancel. Only the person who made a booking can see or change it.' },
+    { name: 'Waitlist', description: 'FIFO waitlist entries and timed seat offers.' },
     { name: 'System' },
   ],
   paths: {
@@ -234,6 +235,49 @@ export const openApiDocument = {
           401: errors.unauthenticated,
           403: errors.forbidden,
           404: errors.notFound,
+        },
+      },
+    },
+    '/api/waitlist': {
+      get: {
+        tags: ['Waitlist'],
+        summary: 'My waitlist entries',
+        operationId: 'listMyWaitlist',
+        security: asUser,
+        responses: {
+          200: { description: 'Your active waitlist entries.', ...json({ type: 'object', properties: { entries: { type: 'array', items: ref('WaitlistEntry') } } }) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Join a sold-out ticket waitlist',
+        operationId: 'joinWaitlist',
+        security: asUser,
+        requestBody: { required: true, ...json(ref('NewWaitlistEntry')) },
+        responses: {
+          201: { description: 'Your place in the FIFO queue.', ...json(ref('WaitlistEntry')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          404: errors.notFound,
+          409: errorResponse('The tier is not sold out or you are already queued.', ['NOT_SOLD_OUT', 'ALREADY_ON_WAITLIST']),
+        },
+      },
+    },
+    '/api/waitlist/{id}/accept': {
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Accept a timed waitlist offer',
+        operationId: 'acceptWaitlistOffer',
+        security: asUser,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          201: { description: 'A pending booking created from the held seats.', ...json(ref('Booking')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The offer has expired or is no longer available.', ['OFFER_EXPIRED', 'INVALID_STATE']),
         },
       },
     },
@@ -436,6 +480,22 @@ export const openApiDocument = {
           capacity: { type: 'integer' },
           sold: { type: 'integer' },
           seatsLeft: { type: 'integer' },
+        },
+      },
+      NewWaitlistEntry: {
+        type: 'object',
+        required: ['tierId', 'quantity'],
+        properties: { tierId: { type: 'string' }, quantity: { type: 'integer', minimum: 1, maximum: 10 } },
+      },
+      WaitlistEntry: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          tierId: { type: 'string' },
+          quantity: { type: 'integer' },
+          status: { type: 'string', enum: ['waiting', 'offered'] },
+          position: { type: 'integer' },
+          offerExpiresAt: { type: 'string', format: 'date-time' },
         },
       },
       NewBooking: {
