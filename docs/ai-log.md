@@ -46,7 +46,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 
 ## Build 8
 
-### Prompt 1: Refund policy and payment refunds (retrospective record)
-- **What I asked:** Implement the time-based refund policy from `docs/build-8.md`, integrate mock refunds into paid-booking cancellation, make booking updates compare-and-set so seats are released once, and add unit/API tests.
-- **What came back:** A pure refund calculator, mock refund support with idempotency keys, paid-booking refund handling, compare-and-set updates in both repositories, and refund tests.
-- **What was wrong (or "nothing"):** The first GitHub Actions run exposed that the API test fixture used an event date that had already passed (5 December 2026), so the refund correctly returned `EVENT_STARTED`. Updated the shared fixture to a future date. The CI run then passed all 203 tests. Remaining Build 8 work is still outstanding: persistent FIFO waitlist entries and timed offers, offer expiry/acceptance, automatic pending-booking expiry, UI refund preview/waitlist actions/countdown, and the debugging exercise write-up.
+### Prompt 1: Build 8 completion (retrospective record)
+- **What I asked:** Implement the Build 8 refund rules, persistent FIFO waitlist with timed offers, expiry of unpaid booking holds, UI actions and countdowns, and tests for the documented boundaries and race-safe seat release.
+- **What came back:** A pure refund calculator; idempotent mock refunds; compare-and-set cancellation; SQLite and memory waitlist repositories; timed offers that reserve seats; offer acceptance that creates a pending booking; a maintenance job for expired offers and unpaid holds; waitlist API routes; attendee UI for joining waitlists, accepting offers and previewing refunds; and a debugging exercise write-up.
+- **What was wrong (or "nothing"):** The first CI run found an API test fixture whose event date (5 December 2026) had passed, so the refund correctly returned `EVENT_STARTED`. The fixture was moved to 2030 and the refund policy tests use a controlled clock. Adding `holdUntil` also required updating the SQLite repository-shape test. GitHub Actions then passed 213 tests with 0 failures and built the React frontend.
+- **Rules I was unsure about:** The course prompt does not give durations for holds or offers. The implementation uses a 10-minute unpaid booking hold and a 15-minute waitlist offer; both durations are configurable in the services.
