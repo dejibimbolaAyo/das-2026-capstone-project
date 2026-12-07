@@ -67,7 +67,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
     async function createEvent(overrides = {}) {
       const result = await call('POST', '/api/events', {
         user: ORGANIZER,
-        body: { title: 'Lagos Tech Meetup', city: 'Lagos', venue: 'Landmark Centre', startsAt: '2026-12-05T17:00:00Z', ...overrides },
+        body: { title: 'Lagos Tech Meetup', city: 'Lagos', venue: 'Landmark Centre', startsAt: '2030-12-05T17:00:00Z', ...overrides },
       });
       assert.equal(result.status, 201);
       return result.body;
