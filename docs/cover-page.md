@@ -10,12 +10,7 @@
 ### Submitted by — participating group members
 
 1. **Group Leader:** Famuyiwa Oluwaseun
-2. **Member 2:** [Enter full name, or remove if not participating]
-3. **Member 3:** [Enter full name, or remove if not participating]
-4. **Member 4:** [Enter full name, or remove if not participating]
-5. **Member 5:** [Enter full name, or remove if not participating]
 
-*List only members who actually participated, in line with the course submission instructions.*
 
 ### Project repository
 
