@@ -13,6 +13,7 @@ export function createMemoryRepository() {
   const events = new Map(); // eventId -> event
   const tiers = new Map(); // tierId -> tier
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
+  const waitlistEntries = new Map();
 
   return {
     async insertUser(user) {
@@ -89,9 +90,52 @@ export function createMemoryRepository() {
       // Newest first, the same order as sqlite.js.
       return [...bookings.values()].filter((booking) => booking.userId === userId).reverse().map(copy);
     },
-    async updateBooking(booking) {
-      bookings.set(booking.reference, copy(booking));
-      return copy(booking);
+    async updateBooking(booking, expectedStatus) {
+  const existing = bookings.get(booking.reference);
+
+  if (!existing) return null;
+
+  if (expectedStatus && existing.status !== expectedStatus) {
+    return null;
+  }
+
+  bookings.set(booking.reference, copy(booking));
+  return copy(booking);
+},
+
+
+    async insertWaitlistEntry(entry) {
+      waitlistEntries.set(entry.id, copy(entry));
+      return copy(entry);
+    },
+    async findWaitlistEntry(id) { return copy(waitlistEntries.get(id)); },
+    async findActiveWaitlistEntry(tierId, userId) {
+      return copy([...waitlistEntries.values()].find((item) =>
+        item.tierId === tierId && item.userId === userId && ['waiting', 'offered'].includes(item.status)));
+    },
+    async listWaitlistForUser(userId) {
+      return [...waitlistEntries.values()]
+        .filter((item) => item.userId === userId && ['waiting', 'offered'].includes(item.status))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(copy);
+    },
+    async listWaitlistForTier(tierId) {
+      return [...waitlistEntries.values()]
+        .filter((item) => item.tierId === tierId && item.status === 'waiting')
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(copy);
+    },
+    async updateWaitlistEntry(entry, expectedStatus) {
+      const existing = waitlistEntries.get(entry.id);
+      if (!existing || existing.status !== expectedStatus) return null;
+      waitlistEntries.set(entry.id, copy(entry));
+      return copy(entry);
+    },
+    async listExpiredWaitlistOffers(nowIso) {
+      return [...waitlistEntries.values()]
+        .filter((item) => item.status === 'offered' && item.offerExpiresAt <= nowIso).map(copy);
+    },
+    async listExpiredPendingBookings(nowIso) {
+      return [...bookings.values()]
+        .filter((item) => item.status === 'pending' && item.holdUntil && item.holdUntil <= nowIso).map(copy);
     },
 
     close() {},

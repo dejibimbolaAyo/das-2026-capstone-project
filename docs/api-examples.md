@@ -38,7 +38,7 @@ Every error has the same shape:
 
 ```bash
 curl -s -X POST http://localhost:3000/api/events \
-  -H 'content-type: application/json' -H 'x-user-id: org-1' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ORGANIZER_TOKEN" \
   -d '{"title":"Lagos Tech Meetup","city":"Lagos","venue":"Landmark Centre","startsAt":"2026-12-05T17:00:00Z"}'
 ```
 
@@ -54,7 +54,7 @@ EVENT_ID=paste-the-id-here
 
 ```bash
 curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/tiers \
-  -H 'content-type: application/json' -H 'x-user-id: org-1' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ORGANIZER_TOKEN" \
   -d '{"name":"General","priceCents":500000,"capacity":100}'
 ```
 
@@ -67,7 +67,7 @@ TIER_ID=paste-the-id-here
 ## 3. Publish the event (organizer)
 
 ```bash
-curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/publish -H 'x-user-id: org-1'
+curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/publish -H "authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
 `200` with `"status":"published"`. An event with no tiers gets `409 INVALID_STATE`.
@@ -75,7 +75,7 @@ curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/publish -H 'x-user-id
 To take it off the public list again:
 
 ```bash
-curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/unpublish -H 'x-user-id: org-1'
+curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/unpublish -H "authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
 (Publish it again before you carry on.)
@@ -104,7 +104,7 @@ curl -s http://localhost:3000/api/events/$EVENT_ID
 
 ```bash
 curl -s -X POST http://localhost:3000/api/bookings \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ATTENDEE_TOKEN" \
   -d "{\"tierId\":\"$TIER_ID\",\"quantity\":2}"
 ```
 
@@ -117,7 +117,7 @@ REF=paste-the-reference-here
 ## 7. View a booking (the attendee who made it)
 
 ```bash
-curl -s http://localhost:3000/api/bookings/$REF -H 'x-user-id: ada'
+curl -s http://localhost:3000/api/bookings/$REF -H "authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
 ## 8. Pay for a booking (the attendee who made it)
@@ -129,7 +129,7 @@ A declined card (`402 PAYMENT_DECLINED`, the booking stays pending):
 
 ```bash
 curl -s -X POST http://localhost:3000/api/bookings/$REF/pay \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ATTENDEE_TOKEN" \
   -d '{"paymentToken":"tok_declined"}'
 ```
 
@@ -137,7 +137,7 @@ A valid card (`200`, `"status":"paid"`):
 
 ```bash
 curl -s -X POST http://localhost:3000/api/bookings/$REF/pay \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ATTENDEE_TOKEN" \
   -d '{"paymentToken":"tok_success"}'
 ```
 
@@ -148,11 +148,51 @@ Paying again gets `409 INVALID_TRANSITION`, and the card is not charged a second
 Make a second booking (step 6) and cancel it. Its seats go back to the tier.
 
 ```bash
-curl -s -X POST http://localhost:3000/api/bookings/$REF/cancel -H 'x-user-id: ada'
+curl -s -X POST http://localhost:3000/api/bookings/$REF/cancel -H "authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
-`200` with `"status":"cancelled"`. A paid booking gets `409 INVALID_STATE`:
-cancelling paid bookings means refunds, which arrive in Build 8.
+`200` with `"status":"cancelled"`. Pending bookings hold seats for 10 minutes; after that, the maintenance job cancels the booking and releases its seats. A late payment returns `409 BOOKING_EXPIRED`.
+
+## 10. Join the waitlist (attendee)
+
+This endpoint accepts a sold-out tier only. It rejects a tier with seats left
+(`NOT_SOLD_OUT`) and a duplicate active entry (`ALREADY_ON_WAITLIST`).
+
+```bash
+curl -s -X POST http://localhost:3000/api/waitlist \
+  -H 'content-type: application/json' -H "authorization: Bearer $BAYO_TOKEN" \
+  -d "{\"tierId\":\"$TIER_ID\",\"quantity\":1}"
+```
+
+List your active entries and offers:
+
+```bash
+curl -s http://localhost:3000/api/waitlist -H "authorization: Bearer $BAYO_TOKEN"
+```
+
+When seats are released, the first eligible attendee receives a 15-minute offer.
+Accept it using the entry id returned by the list:
+
+```bash
+curl -s -X POST http://localhost:3000/api/waitlist/ENTRY_ID/accept -H "authorization: Bearer $BAYO_TOKEN"
+```
+
+A successful acceptance creates a pending booking. Pay it before its 10-minute
+hold expires. An expired offer returns `409 OFFER_EXPIRED` and passes seats to
+the next person in FIFO order.
+
+## 11. Cancel a paid booking (attendee)
+
+The refund is calculated from the time remaining before the event starts:
+7 days or more = 100%; 2 days or more = 50%; under 2 days = 0%. Seats are
+released after a successful refund, including a zero-value refund.
+
+```bash
+curl -s -X POST http://localhost:3000/api/bookings/$REF/cancel -H "authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+The response includes `status: refunded`, `refundCents` and `refundPercentage`.
+A second cancellation is rejected and cannot release seats again.
 
 ## Health check
 

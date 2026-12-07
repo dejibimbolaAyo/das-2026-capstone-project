@@ -107,6 +107,12 @@ really holds the seats. When you are done, list every file you changed and any
 rule from this prompt that you were unsure about.
 ```
 
+## Implementation notes
+
+- Unpaid booking holds last 10 minutes. The maintenance job runs every 30 seconds in the server.
+- Waitlist offers last 15 minutes and reserve the offered seats until accepted or expired.
+- The debugging exercise is recorded in [debugging-exercise.md](debugging-exercise.md).
+
 ## Definition of done
 
 The Definition of done in [user-stories.md](user-stories.md) applies to every story in this build.

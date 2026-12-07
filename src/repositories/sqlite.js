@@ -10,7 +10,7 @@ import { openDatabase } from '../db/connection.js';
 // Rows use snake_case columns; the rest of the app uses camelCase objects.
 // Empty optional columns (NULL) are left out, the same as in memory.js.
 function withoutNulls(record) {
-  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== null));
+  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== null && value !== undefined));
 }
 
 const toUser = (row) =>
@@ -58,6 +58,19 @@ const toBooking = (row) =>
     createdAt: row.created_at,
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
+    holdUntil: row.hold_until,
+  });
+
+const toWaitlistEntry = (row) =>
+  row && withoutNulls({
+    id: row.id,
+    tierId: row.tier_id,
+    userId: row.user_id,
+    quantity: row.quantity,
+    status: row.status,
+    createdAt: row.created_at,
+    offerExpiresAt: row.offer_expires_at,
+    bookingReference: row.booking_reference,
   });
 
 export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
@@ -102,14 +115,38 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
 
     insertBooking: db.prepare(
       `INSERT INTO bookings (id, reference, user_id, event_id, tier_id, quantity, amount_cents,
-                             status, charge_id, created_at, paid_at, cancelled_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             status, charge_id, created_at, paid_at, cancelled_at, hold_until)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     findBookingByReference: db.prepare('SELECT * FROM bookings WHERE reference = ?'),
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC'),
-    updateBooking: db.prepare(
-      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?
-       WHERE reference = ?`,
+    insertWaitlistEntry: db.prepare(
+      `INSERT INTO waitlist_entries (id, tier_id, user_id, quantity, status, created_at, offer_expires_at, booking_reference)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    findWaitlistEntry: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
+    findActiveWaitlistEntry: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE tier_id = ? AND user_id = ? AND status IN ('waiting', 'offered') ORDER BY created_at LIMIT 1",
+    ),
+    listWaitlistForUser: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE user_id = ? AND status IN ('waiting', 'offered') ORDER BY created_at DESC, rowid DESC",
+    ),
+    listWaitlistForTier: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE tier_id = ? AND status = 'waiting' ORDER BY created_at, rowid",
+    ),
+    updateWaitlistEntry: db.prepare(
+      `UPDATE waitlist_entries SET status = ?, offer_expires_at = ?, booking_reference = ?
+       WHERE id = ? AND status = ?`,
+    ),
+    listExpiredWaitlistOffers: db.prepare(
+      "SELECT * FROM waitlist_entries WHERE status = 'offered' AND offer_expires_at <= ? ORDER BY offer_expires_at",
+    ),
+    listExpiredPendingBookings: db.prepare(
+      "SELECT * FROM bookings WHERE status = 'pending' AND hold_until IS NOT NULL AND hold_until <= ? ORDER BY hold_until",
+    ),
+        updateBooking: db.prepare(
+      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, hold_until = ?
+       WHERE reference = ? AND (? IS NULL OR status = ?)`,
     ),
   };
 
@@ -195,6 +232,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.createdAt,
         booking.paidAt ?? null,
         booking.cancelledAt ?? null,
+        booking.holdUntil ?? null,
       );
       return findBooking(booking.reference);
     },
@@ -204,15 +242,52 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     async listBookingsForUser(userId) {
       return sql.listBookingsForUser.all(userId).map(toBooking);
     },
-    async updateBooking(booking) {
-      sql.updateBooking.run(
-        booking.status,
-        booking.chargeId ?? null,
-        booking.paidAt ?? null,
-        booking.cancelledAt ?? null,
-        booking.reference,
+    async updateBooking(booking, expectedStatus) {
+  const result = sql.updateBooking.run(
+    booking.status,
+    booking.chargeId ?? null,
+    booking.paidAt ?? null,
+    booking.cancelledAt ?? null,
+    booking.holdUntil ?? null,
+    booking.reference,
+    expectedStatus ?? null,
+    expectedStatus ?? null,
+  );
+
+  return result.changes === 1 ? findBooking(booking.reference) : null;
+},
+
+    async insertWaitlistEntry(entry) {
+      sql.ensureUser.run(entry.userId);
+      sql.insertWaitlistEntry.run(
+        entry.id, entry.tierId, entry.userId, entry.quantity, entry.status,
+        entry.createdAt, entry.offerExpiresAt ?? null, entry.bookingReference ?? null,
       );
-      return findBooking(booking.reference);
+      return toWaitlistEntry(sql.findWaitlistEntry.get(entry.id));
+    },
+    async findWaitlistEntry(id) {
+      return toWaitlistEntry(sql.findWaitlistEntry.get(id));
+    },
+    async findActiveWaitlistEntry(tierId, userId) {
+      return toWaitlistEntry(sql.findActiveWaitlistEntry.get(tierId, userId));
+    },
+    async listWaitlistForUser(userId) {
+      return sql.listWaitlistForUser.all(userId).map(toWaitlistEntry);
+    },
+    async listWaitlistForTier(tierId) {
+      return sql.listWaitlistForTier.all(tierId).map(toWaitlistEntry);
+    },
+    async updateWaitlistEntry(entry, expectedStatus) {
+      const result = sql.updateWaitlistEntry.run(
+        entry.status, entry.offerExpiresAt ?? null, entry.bookingReference ?? null, entry.id, expectedStatus,
+      );
+      return result.changes === 1 ? toWaitlistEntry(sql.findWaitlistEntry.get(entry.id)) : null;
+    },
+    async listExpiredWaitlistOffers(nowIso) {
+      return sql.listExpiredWaitlistOffers.all(nowIso).map(toWaitlistEntry);
+    },
+    async listExpiredPendingBookings(nowIso) {
+      return sql.listExpiredPendingBookings.all(nowIso).map(toBooking);
     },
 
     close() {

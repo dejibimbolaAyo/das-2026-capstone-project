@@ -3,7 +3,7 @@
 
 import { clearSession, loadSession, SESSION_EXPIRED } from './session.js';
 
-const HOLD_SECONDS = 10 * 60; // the server does not send holdUntil, so we work it out
+const HOLD_SECONDS = 10 * 60; // fallback for older API responses
 
 async function request(path, { method = 'GET', body } = {}) {
   const token = loadSession()?.token;
@@ -95,6 +95,22 @@ export async function pay(reference, paymentToken) {
 // GET /api/bookings -> { bookings: [...] }, newest first, only the caller's own
 export function listMyBookings() {
   return request('/api/bookings');
+}
+
+export function cancelBooking(reference) {
+  return request(`/api/bookings/${encodeURIComponent(reference)}/cancel`, { method: 'POST' });
+}
+
+export function joinWaitlist({ tierId, quantity }) {
+  return request('/api/waitlist', { method: 'POST', body: { tierId, quantity } });
+}
+
+export function listMyWaitlist() {
+  return request('/api/waitlist');
+}
+
+export function acceptWaitlistOffer(id) {
+  return request(`/api/waitlist/${encodeURIComponent(id)}/accept`, { method: 'POST' });
 }
 
 // ---- organizer ----

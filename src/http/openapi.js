@@ -52,6 +52,7 @@ export const openApiDocument = {
     { name: 'Accounts', description: 'Sign up, log in and say who you are.' },
     { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
     { name: 'Bookings', description: 'Attendees book, pay and cancel. Only the person who made a booking can see or change it.' },
+    { name: 'Waitlist', description: 'FIFO waitlist entries and timed seat offers.' },
     { name: 'System' },
   ],
   paths: {
@@ -237,6 +238,49 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/waitlist': {
+      get: {
+        tags: ['Waitlist'],
+        summary: 'My waitlist entries',
+        operationId: 'listMyWaitlist',
+        security: asUser,
+        responses: {
+          200: { description: 'Your active waitlist entries.', ...json({ type: 'object', properties: { entries: { type: 'array', items: ref('WaitlistEntry') } } }) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Join a sold-out ticket waitlist',
+        operationId: 'joinWaitlist',
+        security: asUser,
+        requestBody: { required: true, ...json(ref('NewWaitlistEntry')) },
+        responses: {
+          201: { description: 'Your place in the FIFO queue.', ...json(ref('WaitlistEntry')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          404: errors.notFound,
+          409: errorResponse('The tier is not sold out or you are already queued.', ['NOT_SOLD_OUT', 'ALREADY_ON_WAITLIST']),
+        },
+      },
+    },
+    '/api/waitlist/{id}/accept': {
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Accept a timed waitlist offer',
+        operationId: 'acceptWaitlistOffer',
+        security: asUser,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          201: { description: 'A pending booking created from the held seats.', ...json(ref('Booking')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The offer has expired or is no longer available.', ['OFFER_EXPIRED', 'INVALID_STATE']),
+        },
+      },
+    },
     '/api/bookings': {
       get: {
         tags: ['Bookings'],
@@ -311,15 +355,15 @@ export const openApiDocument = {
           402: errorResponse('The mock card was declined.', ['PAYMENT_DECLINED']),
           403: errors.forbidden,
           404: errors.notFound,
-          409: errorResponse('The booking is already paid or cancelled.', ['INVALID_TRANSITION']),
+          409: errorResponse('The booking is already paid, cancelled, or its hold expired.', ['INVALID_TRANSITION', 'BOOKING_EXPIRED']),
         },
       },
     },
     '/api/bookings/{reference}/cancel': {
       post: {
         tags: ['Bookings'],
-        summary: 'Cancel an unpaid booking',
-        description: 'Cancels a `pending` booking and gives its seats back. Paid bookings need a refund, which arrives in Build 8.',
+        summary: 'Cancel a booking and apply the refund policy',
+        description: 'Cancels a pending booking and releases its hold, or refunds a paid booking according to the time remaining before the event starts. Seats are released once, and any waitlist offer is created after release. (Build 8)',
         operationId: 'cancel',
         security: asUser,
         parameters: [referenceParam],
@@ -328,7 +372,7 @@ export const openApiDocument = {
           401: errors.unauthenticated,
           403: errors.forbidden,
           404: errors.notFound,
-          409: errorResponse('The booking is paid or already cancelled.', ['INVALID_STATE', 'INVALID_TRANSITION']),
+          409: errorResponse('The booking cannot be cancelled, or the event has already started.', ['INVALID_STATE', 'INVALID_TRANSITION', 'EVENT_STARTED']),
         },
       },
     },
@@ -438,6 +482,22 @@ export const openApiDocument = {
           seatsLeft: { type: 'integer' },
         },
       },
+      NewWaitlistEntry: {
+        type: 'object',
+        required: ['tierId', 'quantity'],
+        properties: { tierId: { type: 'string' }, quantity: { type: 'integer', minimum: 1, maximum: 10 } },
+      },
+      WaitlistEntry: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          tierId: { type: 'string' },
+          quantity: { type: 'integer' },
+          status: { type: 'string', enum: ['waiting', 'offered'] },
+          position: { type: 'integer' },
+          offerExpiresAt: { type: 'string', format: 'date-time' },
+        },
+      },
       NewBooking: {
         type: 'object',
         required: ['tierId', 'quantity'],
@@ -473,6 +533,7 @@ export const openApiDocument = {
           amountCents: { type: 'integer', description: 'Tier price times quantity.' },
           status: { type: 'string', enum: ['pending', 'paid', 'cancelled', 'refunded', 'checked_in'] },
           createdAt: { type: 'string', format: 'date-time' },
+          holdUntil: { type: 'string', format: 'date-time', description: 'Deadline for an unpaid booking hold.' },
           paidAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time' },
         },
