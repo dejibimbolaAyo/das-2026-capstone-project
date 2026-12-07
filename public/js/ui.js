@@ -20,6 +20,17 @@ export function clear(node) {
   node.replaceChildren();
 }
 
+export function eventImage(event) {
+  const img = document.createElement('img');
+  img.src = event.imageUrl;
+  img.alt = event.title;
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800&q=80';
+  };
+  return img;
+}
+
 // The only place money is formatted. Amounts are whole cents: 250000 -> ₦2,500
 export function formatMoney(cents) {
   const naira = cents / 100;

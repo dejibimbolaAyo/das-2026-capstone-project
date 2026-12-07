@@ -1,5 +1,5 @@
 import * as api from '../api.js';
-import { el, clear, formatMoney, formatDate, formatCountdown } from '../ui.js';
+import { el, clear, eventImage, formatMoney, formatDate, formatCountdown } from '../ui.js';
 
 const page = document.querySelector('#page');
 const eventId = new URLSearchParams(location.search).get('id');
@@ -27,6 +27,7 @@ async function showEvent(notice) {
   document.title = `${event.title} | Event Ticketing`;
   clear(page);
   page.append(
+    el('div', { class: 'event-card' }, [eventImage(event)]),
     el('h1', { text: event.title }),
     el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
     el('p', { class: 'meta', text: formatDate(event.startsAt) }),
