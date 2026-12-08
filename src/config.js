@@ -16,3 +16,9 @@ export const DATABASE_PATH = process.env.DATABASE_PATH || DEFAULT_DATABASE_PATH;
 // server makes a random one each time it starts, so everyone is logged out on
 // a restart.
 export const AUTH_SECRET = process.env.AUTH_SECRET || undefined;
+
+// Build 10: how long an unpaid booking holds its seats, how long a waitlist
+// offer holds them, and how often the maintenance job looks for expired ones.
+export const BOOKING_HOLD_MINUTES = Number(process.env.BOOKING_HOLD_MINUTES || 10);
+export const OFFER_MINUTES = Number(process.env.OFFER_MINUTES || 15);
+export const MAINTENANCE_INTERVAL_MS = Number(process.env.MAINTENANCE_INTERVAL_MS || 30_000);

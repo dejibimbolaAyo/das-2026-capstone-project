@@ -24,7 +24,7 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, authService, authSecret, now }) {
+export function registerApiRoutes(router, { eventService, bookingService, waitlistService, authService, authSecret, now }) {
   const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
 
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
@@ -101,6 +101,28 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
   router.post('/api/bookings/:reference/cancel', async ({ request, params }) => ({
     status: 200,
     body: await bookingService.cancel(requireRole(request, 'attendee').id, params.reference),
+  }));
+
+  // What cancelling would pay back, so the screen can show it before the person confirms.
+  router.get('/api/bookings/:reference/refund-preview', async ({ request, params }) => ({
+    status: 200,
+    body: await bookingService.previewCancel(requireRole(request, 'attendee').id, params.reference),
+  }));
+
+  // --- Waitlist (Build 10): attendees only ---
+  router.post('/api/tiers/:tierId/waitlist', async ({ request, params, body }) => ({
+    status: 201,
+    body: await waitlistService.join(requireRole(request, 'attendee').id, params.tierId, body),
+  }));
+
+  router.get('/api/my/waitlist', async ({ request }) => ({
+    status: 200,
+    body: { entries: await waitlistService.listMine(requireRole(request, 'attendee').id) },
+  }));
+
+  router.post('/api/waitlist/:id/accept', async ({ request, params }) => ({
+    status: 200,
+    body: await waitlistService.accept(requireRole(request, 'attendee').id, params.id),
   }));
 
   return router;

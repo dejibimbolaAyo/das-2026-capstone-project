@@ -9,6 +9,7 @@ import { createTicketingServer } from '../src/server.js';
 import { createMockPaymentGateway } from '../src/lib/mockPaymentGateway.js';
 import { createMemoryRepository } from '../src/repositories/memory.js';
 import { createSqliteRepository } from '../src/repositories/sqlite.js';
+import { createFakeClock } from '../src/lib/clock.js';
 import { signToken } from '../src/lib/token.js';
 
 const ORGANIZER = 'org-1';
@@ -27,12 +28,15 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
     let server;
     let baseUrl;
     let gateway;
+    let clock;
 
     // A fresh server for every test, so no test depends on another.
     beforeEach(async () => {
       if (server) await new Promise((resolve) => server.close(resolve));
       gateway = createMockPaymentGateway();
-      server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway, authSecret: SECRET });
+      // A fake clock, so "the event is 34 days away" stays true however old this test file gets.
+      clock = createFakeClock('2026-11-01T09:00:00Z');
+      server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway, authSecret: SECRET, now: clock });
       await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(0, '127.0.0.1', resolve);
@@ -382,11 +386,16 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
-      it('refuses to cancel a paid booking for now, and a booking twice', async () => {
+      it('refunds a paid booking, and refuses to cancel a booking twice', async () => {
         const { tier } = await publishedEventWithTier({ capacity: 3 });
         const paid = (await book(ADA, tier.id, 1)).body;
         await pay(ADA, paid.reference);
-        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_STATE');
+        // The event is more than 7 days away: the whole price comes back.
+        const refunded = await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assert.equal(refunded.status, 200);
+        assert.equal(refunded.body.status, 'refunded');
+        assert.equal(refunded.body.refundCents, 500000);
+        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_TRANSITION');
 
         const pending = (await book(ADA, tier.id, 1)).body;
         await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
@@ -397,6 +406,68 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         const { tier } = await publishedEventWithTier();
         const booking = (await book(ADA, tier.id, 1)).body;
         assertError(await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: BAYO }), 403, 'FORBIDDEN');
+      });
+    });
+
+    describe('refund preview and the waitlist (Build 10)', () => {
+      it('the preview shows the refund and changes nothing', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 3 });
+        const paid = (await book(ADA, tier.id, 1)).body;
+        await pay(ADA, paid.reference);
+        clock.set('2026-12-01T09:00:00Z'); // 4 days before the event: 50%
+        const preview = await call('GET', `/api/bookings/${paid.reference}/refund-preview`, { user: ADA });
+        assert.equal(preview.status, 200);
+        assert.equal(preview.body.percent, 50);
+        assert.equal(preview.body.refundCents, 250000);
+        assert.equal((await call('GET', `/api/bookings/${paid.reference}`, { user: ADA })).body.status, 'paid');
+        assertError(await call('GET', `/api/bookings/${paid.reference}/refund-preview`, { user: BAYO }), 403, 'FORBIDDEN');
+      });
+
+      it('cancelling after the event started is a 409 EVENT_STARTED', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 3 });
+        const paid = (await book(ADA, tier.id, 1)).body;
+        await pay(ADA, paid.reference);
+        clock.set('2026-12-06T09:00:00Z');
+        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'EVENT_STARTED');
+      });
+
+      it('sold out -> join -> a cancellation offers the seat -> accept -> pay', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 1 });
+        const first = (await book(ADA, tier.id, 1)).body;
+        assertError(await book(BAYO, tier.id, 1), 409, 'SOLD_OUT');
+
+        const joined = await call('POST', `/api/tiers/${tier.id}/waitlist`, { user: BAYO, body: { quantity: 1 } });
+        assert.equal(joined.status, 201);
+        assert.equal(joined.body.position, 1);
+        assertError(await call('POST', `/api/tiers/${tier.id}/waitlist`, { user: BAYO, body: {} }), 409, 'ALREADY_ON_WAITLIST');
+
+        await call('POST', `/api/bookings/${first.reference}/cancel`, { user: ADA });
+        const mine = (await call('GET', '/api/my/waitlist', { user: BAYO })).body.entries;
+        assert.equal(mine[0].status, 'offered');
+
+        const accepted = await call('POST', `/api/waitlist/${mine[0].id}/accept`, { user: BAYO });
+        assert.equal(accepted.status, 200);
+        assert.equal(accepted.body.status, 'pending');
+        assert.equal((await pay(BAYO, accepted.body.reference)).status, 200);
+      });
+
+      it('an offer nobody accepts passes on when the maintenance job runs', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 1 });
+        const first = (await book(ADA, tier.id, 1)).body;
+        await call('POST', `/api/tiers/${tier.id}/waitlist`, { user: BAYO, body: {} });
+        await call('POST', `/api/tiers/${tier.id}/waitlist`, { user: 'chidi', body: {} });
+        await call('POST', `/api/bookings/${first.reference}/cancel`, { user: ADA });
+        clock.advance(16 * 60 * 1000);
+        assert.deepEqual(await server.runMaintenance(), { expiredBookings: 0, expiredOffers: 1 });
+        const chidi = (await call('GET', '/api/my/waitlist', { user: 'chidi' })).body.entries;
+        assert.equal(chidi[0].status, 'offered');
+        assert.equal((await call('GET', '/api/my/waitlist', { user: BAYO })).body.entries.length, 0);
+      });
+
+      it('only attendees can use the waitlist', async () => {
+        const { tier } = await publishedEventWithTier({ capacity: 1 });
+        assertError(await call('POST', `/api/tiers/${tier.id}/waitlist`, { body: {} }), 401, 'UNAUTHENTICATED');
+        assertError(await call('POST', `/api/tiers/${tier.id}/waitlist`, { user: ORGANIZER, body: {} }), 403, 'FORBIDDEN');
       });
     });
   });
