@@ -20,8 +20,20 @@ export function requireWholeNumber(value, field, min) {
 }
 
 export function requireDate(value, field) {
-  const date = new Date(value);
-  if (value === undefined || value === null || Number.isNaN(date.getTime())) {
+  const dateParts = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(value);
+  let hasValidCalendarDate = false;
+  if (dateParts) {
+    const [, year, month, day] = dateParts.map(Number);
+    const calendarDate = new Date(0);
+    calendarDate.setUTCHours(0, 0, 0, 0);
+    calendarDate.setUTCFullYear(year, month - 1, day);
+    hasValidCalendarDate =
+      calendarDate.getUTCFullYear() === year &&
+      calendarDate.getUTCMonth() === month - 1 &&
+      calendarDate.getUTCDate() === day;
+  }
+  const date = typeof value === 'string' ? new Date(value) : new Date(Number.NaN);
+  if (!hasValidCalendarDate || Number.isNaN(date.getTime())) {
     throw new DomainError('VALIDATION', `${field} must be a valid date`);
   }
   return date.toISOString();

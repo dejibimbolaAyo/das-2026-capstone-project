@@ -2,33 +2,41 @@
 
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
+## Build 1
+
+### Prompt 1: Setup - clone, demo, benchmark
+- **What I asked:** I asked how to run the Build 1 demo and benchmark and understand the results.
+- **What came back:** The AI showed me the commands and how to double BOOKINGS from 100,000 to 200,000.
+- **What was wrong (or "nothing"):** npm run demo failed in my VS Code terminal because PowerShell blocked npm.ps1. I used npm.cmd for both commands. The demo refused a booking when there weren’t enough seats and named Chidi next after Ada cancelled. When I doubled BOOKINGS, Array.find went from 989.79 ms to 1,945.68 ms, and Map.get stayed about the same at 0.60 ms and 0.59 ms.s
+
+
 
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** I asked AI to finish the missing Build 2 features and tests, including unpublishing events.
+- **What came back:** AI added unpublishing, improved date validation, and added tests.
+- **What was wrong (or "nothing"):** .The first test run had four failures because the date sort ignored event start times. I asked AI to sort by the full start time and use the title when start times match. I ran the tests again, and they passed.
 
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+### Prompt 2:Fix event sorting
+- **What I asked:** I asked AI to sort events by their full start time, earliest first, and use the title when start times match.
+- **What came back:** AI fixed the date sorting. I ran `npm.cmd test` again, and the tests passed.
+- **What was wrong (or "nothing"):** Nothing showed up in the second test run.
 
 ## Build 3
 
 ### Prompt 1: Build 3 prompt (docs/build-3.md)
-- **What I asked:** Add the architecture diagrams, booking state machine, Node HTTP router/server, configuration, startup script, and tests.
-- **What came back:** A layered architecture document, explicit booking transitions, static-file HTTP server, `/health` route, startup configuration, and `node:test` coverage.
-- **What was wrong (or "nothing"):** The first server draft relied on an implicit response/request property for HEAD handling and had redundant error-status logic; both were simplified. Added a regression test proving static requests cannot escape `public/`.
+- **What I asked:** I asked AI to check my project against the Build 3 checklist
+- **What came back:**AI found the architecture diagrams, booking status tests, and /health route already in the project.
+- **What was wrong (or "nothing"):** AI made no changes. I started the server and saw {"status":"ok"} in my browser. The tests showed ___ failures.
 
 ## Build 4
 
 ### Prompt 1: Build 4 prompt (docs/build-4.md)
-- **What I asked:** The Build 4 prompt: an in-memory repository, event and booking services, a mock payment gateway, the API routes, `docs/api-examples.md` and API tests that start the real server.
-- **What came back:** `src/repositories/memory.js`, `src/services/eventService.js`, `src/services/bookingService.js`, `src/lib/mockPaymentGateway.js`, `src/http/routes.js`, wiring in `src/server.js`, an error-code-to-status map in `src/http/app.js`, `docs/api-examples.md` and `test/api.test.js`.
-- **What was wrong (or "nothing"):** In the Build 3 code, every DomainError came back as 400, so `SOLD_OUT` and `NOT_FOUND` would have had the wrong status; added one code-to-status map in `app.js`. The validation helpers lived privately inside `inventory.js`, so reusing them meant moving them to `src/domain/validation.js` rather than copying. Known gap left on purpose: two bookings at the same moment can both take the last seat (Build 5). *(My own review: add what you find when you read the code.)*
-- **Rules I was unsure about:** whether `venue` is required (kept optional, as in Build 2); whether a stranger paying someone else's booking should get 403 or 404 (chose 403 `FORBIDDEN`); added `unpublish`, `GET /api/events/:id` and `GET /api/bookings/:reference`, which the prompt did not list but S04 and the curl examples need.
+- **What I asked:** I asked AI to check the Build 4 API and update the examples for Windows PowerShell.
+- **What came back:** AI updated the guide to use curl.exe and login tokens.
+- **What was wrong (or "nothing"):** he guide initially used the attendee token for organizer commands. That was corrected. I created and published an event, found it in public search, paid for a booking, and cancelled a separate unpaid booking. A second payment attempt returned 409 INVALID_TRANSITION. After cancellation, the event showed 99 seats left.
+- **Rules I was unsure about:**I was unsure which sign-in method the API examples should use because the guide showed x-user-id. I checked the app and used Bearer tokens with the correct role. I also adjusted how the commands send JSON so they work in PowerShell.
 
 ## Build 5
 
