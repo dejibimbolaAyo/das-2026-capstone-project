@@ -3,6 +3,7 @@
 
 import { mergeSort } from './sorting.js';
 import { DomainError } from './errors.js';
+import { requireDate } from './validation.js';
 
 // A summary is what the event list shows: the event plus numbers from its tiers.
 export function summarizeEvent(event, tiers) {
@@ -20,8 +21,7 @@ export function summarizeEvent(event, tiers) {
 }
 
 function parseDate(value, field, { endOfDay = false } = {}) {
-  const time = new Date(value).getTime();
-  if (Number.isNaN(time)) throw new DomainError('VALIDATION', `${field} must be a valid date`);
+  const time = new Date(requireDate(value, field)).getTime();
   // "2026-12-05" as an upper bound should include the whole of the 5th.
   const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(String(value));
   return endOfDay && isDateOnly ? time + 24 * 60 * 60 * 1000 - 1 : time;
@@ -60,7 +60,7 @@ const byTitleThenId = (a, b) =>
   compareText(a.title.toLowerCase(), b.title.toLowerCase()) || compareText(a.id, b.id);
 
 const SORTERS = {
-  // ISO date strings sort correctly as plain text.
+  // Sort by the full start time, then use title and ID for exact ties.
   date: (a, b) => compareText(a.startsAt, b.startsAt) || byTitleThenId(a, b),
   // Events with no tiers have no price: put them last.
   price: (a, b) => {
