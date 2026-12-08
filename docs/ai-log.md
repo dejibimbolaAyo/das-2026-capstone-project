@@ -51,3 +51,9 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** The test sends 50 booking requests for one remaining seat. With the SQLite fix, one request succeeds and 49 get SOLD_OUT. When we ran the test with the old check-then-update code, all 50 requests succeeded, so the test failed.That’s what I observed test didn’t try a lock variable or a second check separately.
 - **What was wrong (or "nothing"):** Nothing was wrong with the current fix. I was unsure whether the test would catch the old bug, and the temporary check showed that it did.
 
+
+## Build 6
+### Prompt 1: Build 6 browser checks
+**What I asked:** I asked AI to help me check the Build 6 website with sample data.
+- **What came back:** AI walked me through the sold-out and checkout checks in the browser.
+- **What was wrong (or "nothing"):** Nothing went wrong in the checks I ran. The sold-out concert couldn’t be booked. On Abuja Jazz Night, I saw the checkout countdown, got a decline message with the test card, and successfully paid when I retried with the other test card.
