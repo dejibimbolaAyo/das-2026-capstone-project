@@ -41,14 +41,13 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ## Build 5
 
 ### Prompt 1: move to SQLite and reproduce the problem (docs/build-5.md)
-- **What I asked:** `src/db/schema.sql` and `src/db/connection.js` on `node:sqlite`, a SQLite repository with the same methods as `memory.js`, `scripts/seed.js`, and `scripts/oversell-demo.js` firing 50 bookings at the last seat with `Promise.all`.
-- **What came back:** The schema (users, events, ticket_tiers, bookings with PRIMARY KEY, FOREIGN KEY, UNIQUE and CHECK, including `CHECK (sold >= 0 AND sold <= capacity)`), `src/repositories/sqlite.js` with prepared `?` statements, the seed and oversell scripts, and `seed`/`oversell` in `package.json`.
-- **What was wrong (or "nothing"):** The CHECK on `sold` did **not** catch the bug: every racing request saved `sold = 9 + 1 = 10`, so the column looked right while 50 bookings existed for 1 seat (a lost update). The demo had to count rows in `bookings`, not just read `sold`. SQLite also ignores FOREIGN KEY unless `PRAGMA foreign_keys = ON` is set on every connection. There is no signup yet, so bookings would fail their FOREIGN KEY on `users`; the repository inserts a bare user row the first time an id is seen (`INSERT OR IGNORE`).
-- **Rules I was unsure about:** whether `users` should exist before Build 7 (kept it, with name, email and role empty for now).
-
+- **What I asked:** I asked AI to help me check SQLite storage and the last-ticket fix.
+- **What came back:** The demo showed 50 successful bookings before the fix. After the fix, one succeeded and 49 got SOLD_OUT.
+- **What was wrong (or "nothing"):** AI verified in a temporary copy that the test passed with the fix and failed with the old logic. After restarting the server, I could still see my event with 99 seats left.
+- **Rules I was unsure about:** No Build 5 rules were unclear. I wanted to check whether the test would catch the old bug. In a temporary copy, the test failed without the fix because 50 bookings succeeded when only one should have.
 ### Prompt 2: fix it
-- **What I asked:** Reserve seats with one atomic UPDATE and use the changed-row count; add `test/oversell.test.js`; show the demo before and after.
-- **What came back:** `reserveSeats` and `releaseSeats` in both repositories, `bookingService.book` using `reserveSeats` instead of read-check-write, `cancel` using `releaseSeats`, and the oversell test. Demo before: 50 succeeded, 59 bookings for 10 seats. After: 1 succeeded, 49 `SOLD_OUT`, 10 bookings for 10 seats.
-- **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
-- **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
+- **What I asked:**  I asked AI to check whether the last-ticket test would fail if the overselling fix was removed.
+- **What came back:**AI ran the tests in a temporary copy. With the fix, all four tests passed. With the old booking logic, the last-ticket test failed because 50 bookings succeeded instead of one.
+- **Why a lock variable or a second check does not work:** The test sends 50 booking requests for one remaining seat. With the SQLite fix, one request succeeds and 49 get SOLD_OUT. When we ran the test with the old check-then-update code, all 50 requests succeeded, so the test failed.That’s what I observed test didn’t try a lock variable or a second check separately.
+- **What was wrong (or "nothing"):** Nothing was wrong with the current fix. I was unsure whether the test would catch the old bug, and the temporary check showed that it did.
 
