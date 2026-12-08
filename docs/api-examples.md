@@ -17,6 +17,23 @@ event and booking: copy them from each response into the variables below.
 Until Build 7 adds login, the caller says who they are with the `x-user-id`
 header. Calls that change data need it.
 
+## Paging
+
+Lists that can grow come back one page at a time: `GET /api/events`, `GET /api/my/events`,
+`GET /api/bookings` and `GET /api/waitlist`. Add `?limit=` (1 to 100, default 20) and
+`?offset=` (how many to skip, default 0). The answer carries `total` (everything the caller
+has, before paging), `limit` and `offset`, so a screen can say "Showing 20 of 134" and know
+when to stop asking:
+
+```bash
+curl -s 'http://localhost:3000/api/bookings?limit=10&offset=10' -H "authorization: Bearer $ATTENDEE_TOKEN"
+# {"bookings":[...],"total":34,"limit":10,"offset":10}
+```
+
+A `limit` or `offset` that is not a whole number, or is below its minimum, is a `400 VALIDATION`;
+a `limit` above 100 is lowered to 100. Lists that stay small (an event's staff, a staff
+member's assigned events) are not paged.
+
 ## Errors
 
 Every error has the same shape:
@@ -36,6 +53,9 @@ Every error has the same shape:
 | `BOOKING_EXPIRED` | 409 | The time to pay for the booking ran out (Build 8) |
 | `EVENT_STARTED` | 409 | A paid booking cannot be cancelled once the event has started (Build 8) |
 | `NOT_SOLD_OUT`, `ALREADY_ON_WAITLIST`, `OFFER_EXPIRED` | 409 | A waitlist rule was broken (Build 8) |
+| `INVALID_TICKET` | 400 | The scanned code was edited or made up (Build 9) |
+| `WRONG_EVENT`, `TICKET_CANCELLED`, `ALREADY_CHECKED_IN` | 409 | The ticket is for another event, was cancelled or refunded, or was already used (Build 9) |
+| `RATE_LIMITED` | 429 | Too many login or check-in attempts. The `Retry-After` header says how many seconds to wait (Build 9) |
 
 ## 1. Create an event (organizer)
 
@@ -218,6 +238,54 @@ curl -s -X POST http://localhost:3000/api/waitlist/$ENTRY_ID/accept \
 ```
 
 `201` with the new booking. After the offer's time is up you get `409 OFFER_EXPIRED`.
+
+## 12. Assign staff to an event (the event's organizer)
+
+Staff can check people in only at events they are assigned to. The person must
+already have signed up with `"role":"staff"`.
+
+```bash
+curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/staff \
+  -H 'content-type: application/json' -H "authorization: Bearer $ORGANIZER_TOKEN" \
+  -d '{"email":"sam@example.com"}'
+```
+
+`201` with the staff member. Assigning twice changes nothing. A non-staff or
+unknown email gets `404 NOT_FOUND`, and another organizer's event gets `403 FORBIDDEN`.
+
+```bash
+curl -s http://localhost:3000/api/events/$EVENT_ID/staff -H "authorization: Bearer $ORGANIZER_TOKEN"
+curl -s http://localhost:3000/api/my/assignments -H "authorization: Bearer $STAFF_TOKEN"   # as staff
+```
+
+## 13. Get a ticket (the attendee, for a paid booking)
+
+```bash
+curl -s http://localhost:3000/api/bookings/$REF/ticket -H "authorization: Bearer $ATTENDEE_TOKEN"
+# {"reference":"A4WMMBBT","token":"v1.A4WMMBBT.1780315200.mT3u..."}
+```
+
+The `token` is what the website turns into a QR code. It holds only the booking
+reference and when it was paid. An unpaid or cancelled booking gets `409 INVALID_STATE`.
+
+## 14. Check a ticket in (assigned staff)
+
+```bash
+curl -s -X POST http://localhost:3000/api/checkin \
+  -H 'content-type: application/json' -H "authorization: Bearer $STAFF_TOKEN" \
+  -d '{"token":"'$TICKET_TOKEN'","eventId":"'$EVENT_ID'"}'
+```
+
+`200` with `reference`, `quantity` (how many people it admits), `tierName` and `checkedInAt`.
+
+| Result | Meaning |
+|---|---|
+| `400 INVALID_TICKET` | The code was edited or made up |
+| `409 WRONG_EVENT` | The code is for a different event |
+| `409 TICKET_CANCELLED` | The booking was cancelled or refunded |
+| `409 ALREADY_CHECKED_IN` | Already used. The message says when it was first used |
+| `403 FORBIDDEN` | Not a staff account, or not assigned to this event |
+| `429 RATE_LIMITED` | Too many attempts |
 
 ## Health check
 

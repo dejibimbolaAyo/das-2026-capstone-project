@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../src/db/connection.js';
 
-describe('opening a database made before Build 8', () => {
-  it('adds the new booking columns and the waitlist table, and keeps the old rows', () => {
+describe('opening a database made before Build 8 or 9', () => {
+  it('adds the new booking columns and tables, and keeps the old rows', () => {
     const directory = mkdtempSync(join(tmpdir(), 'ticketing-'));
     const path = join(directory, 'old.db');
     try {
@@ -23,8 +23,10 @@ describe('opening a database made before Build 8', () => {
 
       const db = openDatabase(path);
       const columns = db.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name);
-      assert.ok(columns.includes('refund_cents') && columns.includes('expired_at'));
-      assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name = 'waitlist_entries'").get());
+      assert.ok(['refund_cents', 'expired_at', 'checked_in_at'].every((column) => columns.includes(column)));
+      for (const table of ['waitlist_entries', 'event_staff']) {
+        assert.ok(db.prepare('SELECT name FROM sqlite_master WHERE name = ?').get(table), `${table} was not created`);
+      }
       assert.equal(db.prepare('SELECT reference FROM bookings').get().reference, 'OLD12345');
       db.close();
     } finally {

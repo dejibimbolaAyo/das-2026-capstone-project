@@ -17,7 +17,7 @@ import { newId, referenceCode } from '../domain/ids.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { requireQuantity, requireText, soldOutError } from '../domain/validation.js';
 import { systemClock } from '../lib/clock.js';
-import { requireActor } from './eventService.js';
+import { requireActor, resolvePage } from './eventService.js';
 import { createSeatService } from './seatService.js';
 
 const MINUTE_MS = 60_000;
@@ -40,6 +40,19 @@ export function createBookingService({
 
   const isHoldOver = (booking) =>
     booking.expiredAt !== undefined || (booking.status === 'pending' && clock.now() >= holdDeadline(booking));
+
+  function withEventAndTier(bookings) {
+    return Promise.all(
+      bookings.map(async (booking) => {
+        const [event, tier] = await Promise.all([repository.findEvent(booking.eventId), repository.findTier(booking.tierId)]);
+        return {
+          ...toPublicBooking(booking),
+          event: event && { title: event.title, city: event.city, venue: event.venue, startsAt: event.startsAt },
+          tierName: tier?.name,
+        };
+      }),
+    );
+  }
 
   async function getOwnBooking(actorId, reference) {
     const booking = await repository.findBookingByReference(String(reference).toUpperCase());
@@ -164,20 +177,18 @@ export function createBookingService({
     // The caller's own bookings, newest first, each with enough about the event
     // and tier to show a ticket without another request.
     async listMine(actorId) {
-      const bookings = await repository.listBookingsForUser(requireActor(actorId));
-      return Promise.all(
-        bookings.map(async (booking) => {
-          const [event, tier] = await Promise.all([
-            repository.findEvent(booking.eventId),
-            repository.findTier(booking.tierId),
-          ]);
-          return {
-            ...toPublicBooking(booking),
-            event: event && { title: event.title, city: event.city, venue: event.venue, startsAt: event.startsAt },
-            tierName: tier?.name,
-          };
-        }),
-      );
+      return withEventAndTier(await repository.listBookingsForUser(requireActor(actorId)));
+    },
+
+    // The same list, one page at a time. total is every booking the caller has.
+    async listMinePage(actorId, paging) {
+      const userId = requireActor(actorId);
+      const page = resolvePage(paging);
+      const [bookings, total] = await Promise.all([
+        repository.listBookingsForUserPage(userId, page),
+        repository.countBookingsForUser(userId),
+      ]);
+      return { bookings: await withEventAndTier(bookings), total, ...page };
     },
 
     async getBooking(actorId, reference) {
