@@ -1,13 +1,12 @@
 # Build 1: Domain core in the terminal
 
-*Week 4 of the course. You start from an empty folder.*
-
 **You deliver:** events, ticket tiers, bookings with a capacity rule, a first-in-first-out waitlist, and fast lookup of a booking by its reference code. It runs in the terminal. No server, no database.
 
 **You practise:** functions and objects, `Map`, a queue built as a linked list, Big O, errors, Git.
 
 **Done when**
-- `npm run demo` prints the whole story: an event sells out, a booking is refused, people join the waitlist, a booking is cancelled, and the next person in line is named.
+
+- `npm run demo` I saw "Ada cancels" and chidi next on the waitlist
 - `npm run benchmark` shows a `Map` lookup far faster than `Array.find`, and you can explain why in Big O terms.
 - Your first pull request is merged.
 
@@ -17,9 +16,13 @@ No stories are finished in this build. It builds the rules that S02, S03 and S06
 
 ## AI prompt
 
-Give your AI tool these files first: README.md and docs/build-1.md.
+## Build 1
 
-Then paste the prompt below. When it answers, do not trust it yet: read the code, run the checks in "Done when", and write what was wrong in `docs/ai-log.md`.
+### Prompt 1: understand and run the domain core (docs/build-1.md)
+
+- **What I asked:** How to set up and run Build 1, what the demo and the benchmark output mean, and how to explain the Array.find vs Map.get result.
+- **What came back:** Setup steps, an explanation that the demo shows booking, sold-out, waitlist and cancellation, and that Array.find is O(n) while Map.get is O(1).
+- **What was wrong (or "nothing"):** Nothing was wrong. I checked it by running the benchmark. At 100,000 bookings Array.find took 928 ms and Map.get 0.77 ms. After doubling BOOKINGS to 200,000, Array.find took 1,994 ms and Map.get 0.84 ms. Array.find roughly doubled because it scans the list, and Map.get stayed flat because it looks up by key.
 
 ```text
 We are starting the Event Ticketing capstone in plain JavaScript (ES modules,
