@@ -1,12 +1,13 @@
 # Build 2: Event search, sorting, backlog, first tests
 
-*Week 5 of the course. Starts from the finished state of Build 1.*
+Starts from the finished state of Build 1.\*
 
 **You deliver:** search and filter events by text, city, date range and price; sort by date, price or availability using a merge sort you write yourself; the backlog written as user stories; your first automated tests.
 
 **You practise:** sorting algorithms, stability, Big O, Agile and Scrum, writing user stories with acceptance criteria.
 
 **Done when**
+
 - Search, filter and sort work and never change the original list.
 - Every user story you are building has acceptance criteria.
 - `npm test` runs and passes.
@@ -36,7 +37,7 @@
 
 ### S04: As an organizer, I want to publish and unpublish an event, so that I control when it goes public
 
-*Written by you, in pairs, during the Build 2 class. Add your three criteria here before you paste the AI prompt below.*
+_Written by you, in pairs, during the Build 2 class. Add your three criteria here before you paste the AI prompt below._
 
 ### S05: As an attendee, I want to search, filter and sort published events, so that I can find one I like
 
