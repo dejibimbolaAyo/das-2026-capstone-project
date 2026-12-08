@@ -57,3 +57,9 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 **What I asked:** I asked AI to help me check the Build 6 website with sample data.
 - **What came back:** AI walked me through the sold-out and checkout checks in the browser.
 - **What was wrong (or "nothing"):** Nothing went wrong in the checks I ran. The sold-out concert couldn’t be booked. On Abuja Jazz Night, I saw the checkout countdown, got a decline message with the test card, and successfully paid when I retried with the other test card.
+
+## Build7
+### Prompt 1: Build 7 login, roles, and booking checks
+**What I asked:** I asked AI to help me test organizer and attendee accounts in the browser.
+- **What came back:** AI helped me check that my event was published and that the demo attendee could sign in.
+- **What was wrong (or "nothing"):** I was still signed in as an organizer when I tried to book. After switching to the attendee account, I booked and paid for a ticket. It appeared as Paid in My tickets. The automated tests reported 0 failures.
