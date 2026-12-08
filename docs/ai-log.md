@@ -7,21 +7,21 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ### Prompt 1: Setup - clone, demo, benchmark
 - **What I asked:** I asked how to run the Build 1 demo and benchmark and understand the results.
 - **What came back:** The AI showed me the commands and how to double BOOKINGS from 100,000 to 200,000.
-- **What was wrong (or "nothing"):** npm run demo failed in my VS Code terminal because PowerShell blocked npm.ps1. I used npm.cmd for both commands. The demo refused a booking when there weren’t enough seats and named Chidi next after Ada cancelled. When I doubled BOOKINGS, Array.find went from 989.79 ms to 1,945.68 ms, and Map.get stayed about the same at 0.60 ms and 0.59 ms.
+- **What was wrong (or "nothing"):** npm run demo failed in my VS Code terminal because PowerShell blocked npm.ps1. I used npm.cmd for both commands. The demo refused a booking when there weren’t enough seats and named Chidi next after Ada cancelled. When I doubled BOOKINGS, Array.find went from 989.79 ms to 1,945.68 ms, and Map.get stayed about the same at 0.60 ms and 0.59 ms.s
 
 
 
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:** 
-- **What came back:** 
-- **What was wrong (or "nothing"):** .
+- **What I asked:** I asked AI to finish the missing Build 2 features and tests, including unpublishing events.
+- **What came back:** AI added unpublishing, improved date validation, and added tests.
+- **What was wrong (or "nothing"):** .The first test run had four failures because the date sort ignored event start times. I asked AI to sort by the full start time and use the title when start times match. I ran the tests again, and they passed.
 
-### Prompt 2:
-- **What I asked:** 
-- **What came back:** 
-- **What was wrong (or "nothing"):** 
+### Prompt 2:Fix event sorting
+- **What I asked:** I asked AI to sort events by their full start time, earliest first, and use the title when start times match.
+- **What came back:** AI fixed the date sorting. I ran `npm.cmd test` again, and the tests passed.
+- **What was wrong (or "nothing"):** Nothing showed up in the second test run.
 
 ## Build 3
 
