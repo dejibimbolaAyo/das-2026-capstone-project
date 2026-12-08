@@ -6,14 +6,14 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** The Build 2 prompt: search, filter and sort for events with my own stable merge sort, publishing rules, and the first `node:test` tests.
+- **What came back:** `src/domain/eventSearch.js` and `src/domain/sorting.js`, publish/unpublish rules added to `src/domain/inventory.js`, and four test files (`eventSearch`, `inventory`, `queue`, `sorting`), with a `test` script in `package.json`.
+- **What was wrong (or "nothing"):** TODO(me): write what I found when I read the code and ran `npm test`. Not recorded at the time.
 
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+### Prompt 2: review pass
+- **What I asked:** TODO(me): any follow-up prompt, or delete this entry if there was none.
+- **What came back:** TODO(me)
+- **What was wrong (or "nothing"):** TODO(me)
 
 ## Build 3
 
@@ -44,3 +44,40 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+## Build 6
+
+### Prompt 1: frontend on mock data (docs/build-6.md)
+- **What I asked:** The Build 6 prompt: a browser frontend on mock data. Browse and filter events, view one event, choose tickets, mock card checkout with a countdown.
+- **What came back:** `public/index.html`, `public/event.html`, `public/css/styles.css`, and ES modules `public/js/api.js` (mock seam), `mockData.js`, `ui.js` and `pages/home.js`, `pages/event.js`.
+- **What was wrong (or "nothing"):** TODO(me): what I found on review (accessibility, DOM injection of event text, countdown behaviour).
+
+### Prompt 2: React event UI (commits ce50378, b28ad9d)
+- **What I asked:** Move the event UI to React (`event-ui/`) with hooks for events, a single event and the countdown, and show the cause when events fail to load.
+- **What came back:** A Vite React app with Home, EventPage, TicketForm and Checkout, and an `api.js` seam. A follow-up commit made the error message show the real cause.
+- **What was wrong (or "nothing"):** The first version hid why events failed to load (fixed in `b28ad9d`), and a `package-lock.json` diff came along with it (trimmed). TODO(me): anything else I found.
+- **Rules I was unsure about:** TODO(me): the course says "no framework" for the frontend, and I moved to React. Note the reason here, since the instructor will read it.
+
+## Build 7 (shipped on branch `build-9`, PR #38)
+
+The branch is named `build-9`, but the content is course Build 7: login, roles and a connected app.
+
+### Prompt 1: accounts, roles and a paginated list (backend)
+- **What I asked:** The Build 7 prompt (docs/build-7.md): scrypt password hashing, HS256 tokens, signup/login/me routes, `requireUser` and `requireRole` guards, ownership checks, and tests. I also asked for `limit`/`offset` paging on `GET /api/events` and bulk seed data.
+- **What came back:** `src/lib/password.js`, `src/lib/token.js`, `src/services/authService.js`, `src/http/guards.js`, `/api/auth/*`, `/api/my/events`, `GET /api/bookings`, `AUTH_SECRET` in `src/config.js`, `scripts/seed-bulk.js`, `test/auth.test.js`, and an updated OpenAPI file.
+- **What was wrong (or "nothing"):** TODO(me): what I found on review. Check: does a missing or expired token give `UNAUTHENTICATED`, and does another attendee's booking give `NOT_FOUND` or `FORBIDDEN`?
+- **Rules I was unsure about:** TODO(me). Known behaviour: without `AUTH_SECRET` the server makes a random secret on each start, so everyone is logged out on a restart.
+
+### Prompt 2: login, roles and paginator in the React UI
+- **What I asked:** A login/signup page, session storage, role-aware navigation, My tickets, an organizer dashboard, a staff placeholder, and a home-page paginator.
+- **What came back:** `AuthContext`, `RequireRole`, `session.js`, `Login`, `MyTickets`, `Organizer` and `Staff` pages, `useMyBookings`, and bearer-token handling in `api.js` that clears an expired session.
+- **What was wrong (or "nothing"):** TODO(me). Note: hiding a page by role in React is only for convenience. The server is what enforces the role.
+
+## Build 8 (on branch `build-10`, not yet merged)
+
+The branch is named `build-10`, but the content is course Build 8: refunds, waitlist, expiry.
+
+### Prompt 1: refunds, waitlist and expiry (docs/build-8.md)
+- **What I asked:** A pure refund policy (7+ days 100%, 2+ days 50%, otherwise 0%) with an injectable clock, paid cancellation through the payment gateway, a first-in-first-out waitlist whose offers hold seats and expire, an expiry job for unpaid bookings, and the matching React screens.
+- **What came back:** `src/domain/refundPolicy.js`, `src/lib/clock.js`, `seatService.js`, `waitlistService.js`, `src/jobs/maintenance.js`, compare-and-set status changes in `bookingService.js`, new repository methods, UI dialogs for cancel, waitlist join and offers, and new tests (268 in total).
+- **What was wrong (or "nothing"):** TODO(me): what I found on review. Check that two cancel requests at the same moment release seats only once. This was the known gap left from Build 5.
+- **Rules I was unsure about:** TODO(me): refund boundaries (exactly 7 days, exactly 2 days) and the offer time limit.
