@@ -2,18 +2,26 @@
 
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
+## Build 1
+
+### Prompt 1: Setup - clone, demo, benchmark
+- **What I asked:** I asked how to run the Build 1 demo and benchmark and understand the results.
+- **What came back:** The AI showed me the commands and how to double BOOKINGS from 100,000 to 200,000.
+- **What was wrong (or "nothing"):** npm run demo failed in my VS Code terminal because PowerShell blocked npm.ps1. I used npm.cmd for both commands. The demo refused a booking when there weren’t enough seats and named Chidi next after Ada cancelled. When I doubled BOOKINGS, Array.find went from 989.79 ms to 1,945.68 ms, and Map.get stayed about the same at 0.60 ms and 0.59 ms.
+
+
 
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** 
+- **What came back:** 
+- **What was wrong (or "nothing"):** .
 
 ### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** 
+- **What came back:** 
+- **What was wrong (or "nothing"):** 
 
 ## Build 3
 
