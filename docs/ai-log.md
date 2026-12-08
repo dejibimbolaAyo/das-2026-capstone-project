@@ -33,10 +33,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ## Build 4
 
 ### Prompt 1: Build 4 prompt (docs/build-4.md)
-- **What I asked:** The Build 4 prompt: an in-memory repository, event and booking services, a mock payment gateway, the API routes, `docs/api-examples.md` and API tests that start the real server.
-- **What came back:** `src/repositories/memory.js`, `src/services/eventService.js`, `src/services/bookingService.js`, `src/lib/mockPaymentGateway.js`, `src/http/routes.js`, wiring in `src/server.js`, an error-code-to-status map in `src/http/app.js`, `docs/api-examples.md` and `test/api.test.js`.
-- **What was wrong (or "nothing"):** In the Build 3 code, every DomainError came back as 400, so `SOLD_OUT` and `NOT_FOUND` would have had the wrong status; added one code-to-status map in `app.js`. The validation helpers lived privately inside `inventory.js`, so reusing them meant moving them to `src/domain/validation.js` rather than copying. Known gap left on purpose: two bookings at the same moment can both take the last seat (Build 5). *(My own review: add what you find when you read the code.)*
-- **Rules I was unsure about:** whether `venue` is required (kept optional, as in Build 2); whether a stranger paying someone else's booking should get 403 or 404 (chose 403 `FORBIDDEN`); added `unpublish`, `GET /api/events/:id` and `GET /api/bookings/:reference`, which the prompt did not list but S04 and the curl examples need.
+- **What I asked:** I asked AI to check the Build 4 API and update the examples for Windows PowerShell.
+- **What came back:** AI updated the guide to use curl.exe and login tokens.
+- **What was wrong (or "nothing"):** he guide initially used the attendee token for organizer commands. That was corrected. I created and published an event, found it in public search, paid for a booking, and cancelled a separate unpaid booking. A second payment attempt returned 409 INVALID_TRANSITION. After cancellation, the event showed 99 seats left.
+- **Rules I was unsure about:**I was unsure which sign-in method the API examples should use because the guide showed x-user-id. I checked the app and used Bearer tokens with the correct role. I also adjusted how the commands send JSON so they work in PowerShell.
 
 ## Build 5
 
