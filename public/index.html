@@ -3,12 +3,26 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing</title>
+    <meta name="description" content="Browse and book tickets for upcoming events.">
+    <title>Events | Event Ticketing</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/home.js"></script>
   </head>
   <body>
-    <main>
-      <h1>Event Ticketing</h1>
-      <p>The Build 4 server is running. Read the <a href="/docs">API docs</a>.</p>
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <nav aria-label="Main navigation">
+        <a href="/">Browse events</a>
+        <a href="/tickets.html">My tickets</a>
+        <a href="/organizer.html">Organizer</a>
+        <a href="/login.html">Sign in</a>
+      </nav>
+    </header>
+    <main id="app" class="page-container" aria-busy="true">
+      <p class="notice" role="status">Loading published events...</p>
     </main>
+    <footer class="site-footer">
+      <p>Demo ticketing site. Payments are simulated.</p>
+    </footer>
   </body>
 </html>

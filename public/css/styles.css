@@ -1,0 +1,395 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #172033;
+  background: #f4f6fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: #1456a0;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid #f3a712;
+  outline-offset: 2px;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem max(1.25rem, calc((100% - 1100px) / 2));
+  color: #fff;
+  background: #102a43;
+}
+
+.site-header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand {
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.site-header nav a {
+  font-weight: 600;
+}
+
+.site-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+
+.page-container {
+  width: min(1100px, 100%);
+  flex: 1;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+.page-heading {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.lead,
+.muted {
+  color: #536273;
+}
+
+.filter-panel,
+.event-card,
+.tier-card,
+.checkout-panel,
+.event-detail {
+  border: 1px solid #dce3ec;
+  border-radius: 0.8rem;
+  background: #fff;
+  box-shadow: 0 5px 18px rgb(16 42 67 / 6%);
+}
+
+.filter-panel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+  padding: 1rem;
+}
+
+.field {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+}
+
+.field label,
+.booking-form label {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+input,
+select,
+textarea,
+button {
+  min-height: 2.75rem;
+  border-radius: 0.45rem;
+  font: inherit;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #9aa8b8;
+  background: #fff;
+  color: inherit;
+}
+
+textarea {
+  width: 100%;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid #9aa8b8;
+  border-radius: 0.45rem;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  resize: vertical;
+}
+
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  color: #fff;
+  background: #1456a0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: #0e3c70;
+}
+
+button:disabled {
+  color: #526170;
+  background: #dce2e9;
+  cursor: not-allowed;
+}
+
+.event-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.15rem;
+}
+
+.event-card h2,
+.tier-card h3 {
+  margin: 0;
+}
+
+.event-card p,
+.tier-card p {
+  margin: 0;
+}
+
+.event-card .card-link {
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 0.6rem;
+  font-weight: 700;
+}
+
+.price-value {
+  color: #17613a;
+  font-size: 1.1rem;
+  font-weight: 750;
+}
+
+.event-detail {
+  padding: clamp(1.1rem, 4vw, 2rem);
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+  font-weight: 650;
+}
+
+.event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 1rem 0 1.75rem;
+  color: #536273;
+}
+
+.tier-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.tier-card {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+}
+
+.tier-card.sold-out {
+  border-color: #c9cdd3;
+  background: #eceff3;
+  color: #59636f;
+}
+
+.sold-out-badge {
+  justify-self: start;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  color: #3e4853;
+  background: #d5dbe2;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.booking-form,
+.payment-form,
+.stack-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.booking-form {
+  grid-template-columns: minmax(6rem, 0.45fr) minmax(8rem, 1fr);
+  align-items: end;
+}
+
+.booking-form .form-message {
+  grid-column: 1 / -1;
+}
+
+.form-message,
+.notice {
+  min-height: 1.4rem;
+  color: #9c2c24;
+}
+
+.checkout-panel {
+  margin-top: 1.5rem;
+  padding: clamp(1.1rem, 4vw, 2rem);
+  scroll-margin-top: 1rem;
+}
+
+.checkout-summary {
+  display: grid;
+  gap: 0.35rem;
+  margin: 1rem 0;
+}
+
+.countdown {
+  display: inline-block;
+  margin: 0.25rem 0 1rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.5rem;
+  color: #fff;
+  background: #9c2c24;
+  font-size: clamp(1.8rem, 7vw, 2.5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.card-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.payment-form button {
+  justify-self: start;
+}
+
+.success-message {
+  padding: 1rem;
+  border-left: 4px solid #21834d;
+  border-radius: 0.3rem;
+  background: #e8f5ed;
+}
+
+.empty-state {
+  padding: 1.25rem;
+  border: 1px dashed #9aa8b8;
+  border-radius: 0.6rem;
+  color: #536273;
+  background: #fff;
+}
+
+.ticket-qr {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.ticket-qr img {
+  display: block;
+  width: min(192px, 100%);
+  height: auto;
+  padding: 0.5rem;
+  border: 1px solid #dce3ec;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.scanner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.scanner-video {
+  width: min(100%, 32rem);
+  border-radius: 0.6rem;
+  background: #102a43;
+}
+
+.site-footer {
+  padding: 1rem 1.25rem;
+  color: #dce7f1;
+  background: #102a43;
+  text-align: center;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+@media (max-width: 800px) {
+  .event-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .site-header {
+    padding-inline: 1rem;
+  }
+
+  .page-container {
+    padding: 1.25rem 1rem 2rem;
+  }
+
+  .event-grid,
+  .auth-grid,
+  .tier-list,
+  .filter-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .card-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .card-fields .field:first-child {
+    grid-column: 1 / -1;
+  }
+}

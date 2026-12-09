@@ -1,0 +1,65 @@
+const events = [
+  {
+    id: 'event-lagos-jazz',
+    organizerId: 'organizer-demo',
+    title: 'Lagos Jazz Night',
+    city: 'Lagos',
+    venue: 'Freedom Park',
+    startsAt: '2026-12-12T18:00:00.000Z',
+    status: 'published',
+    tierCount: 2,
+    minPriceCents: 250000,
+    seatsLeft: 83,
+    tiers: [
+      { id: 'tier-jazz-general', eventId: 'event-lagos-jazz', name: 'General', priceCents: 250000, capacity: 80, sold: 14 },
+      { id: 'tier-jazz-vip', eventId: 'event-lagos-jazz', name: 'VIP', priceCents: 750000, capacity: 20, sold: 3 },
+    ],
+  },
+  {
+    id: 'event-abuja-tech',
+    organizerId: 'organizer-demo',
+    title: 'Abuja Tech Summit',
+    city: 'Abuja',
+    venue: 'International Conference Centre',
+    startsAt: '2026-12-05T09:00:00.000Z',
+    status: 'published',
+    tierCount: 1,
+    minPriceCents: 500000,
+    seatsLeft: 95,
+    tiers: [
+      { id: 'tier-tech-general', eventId: 'event-abuja-tech', name: 'General', priceCents: 500000, capacity: 120, sold: 25 },
+    ],
+  },
+  {
+    id: 'event-ibadan-market',
+    organizerId: 'organizer-demo',
+    title: 'Ibadan Community Market',
+    city: 'Ibadan',
+    venue: 'Cocoa House Gardens',
+    startsAt: '2026-12-19T10:00:00.000Z',
+    status: 'published',
+    tierCount: 1,
+    minPriceCents: 0,
+    seatsLeft: 130,
+    tiers: [
+      { id: 'tier-market-free', eventId: 'event-ibadan-market', name: 'Free Entry', priceCents: 0, capacity: 150, sold: 20 },
+    ],
+  },
+  {
+    id: 'event-port-harcourt-comedy',
+    organizerId: 'organizer-demo',
+    title: 'Port Harcourt Comedy Night',
+    city: 'Port Harcourt',
+    venue: 'Civic Centre',
+    startsAt: '2027-01-09T19:30:00.000Z',
+    status: 'published',
+    tierCount: 1,
+    minPriceCents: 300000,
+    seatsLeft: 0,
+    tiers: [
+      { id: 'tier-comedy-general', eventId: 'event-port-harcourt-comedy', name: 'General', priceCents: 300000, capacity: 100, sold: 100 },
+    ],
+  },
+];
+
+export default events;
