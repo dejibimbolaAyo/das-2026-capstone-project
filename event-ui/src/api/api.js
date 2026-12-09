@@ -36,7 +36,7 @@ async function request(path, { method = 'GET', body } = {}) {
       clearSession();
       window.dispatchEvent(new Event(SESSION_EXPIRED));
     }
-    throw Object.assign(new Error(message), { status: response.status, code });
+    throw Object.assign(new Error(message), { status: response.status, code, details: data?.error?.details });
   }
   return data;
 }
@@ -95,6 +95,30 @@ export async function pay(reference, paymentToken) {
 // GET /api/bookings -> { bookings: [...] }, newest first, only the caller's own
 export function listMyBookings() {
   return request('/api/bookings');
+}
+
+export function previewCancel(reference) {
+  return request(`/api/bookings/${encodeURIComponent(reference)}/cancel-preview`);
+}
+
+export function cancelBooking(reference) {
+  return request(`/api/bookings/${encodeURIComponent(reference)}/cancel`, { method: 'POST' });
+}
+
+export function joinWaitlist({ tierId, quantity = 1 }) {
+  return request('/api/waitlist', { method: 'POST', body: { tierId, quantity } });
+}
+
+export function listWaitlist() {
+  return request('/api/waitlist');
+}
+
+export function checkin(eventId, code) {
+  return request('/api/checkin', { method: 'POST', body: { eventId, code } });
+}
+
+export function acceptWaitlistOffer(offerId) {
+  return request(`/api/waitlist/offers/${encodeURIComponent(offerId)}/accept`, { method: 'POST' });
 }
 
 // ---- organizer ----

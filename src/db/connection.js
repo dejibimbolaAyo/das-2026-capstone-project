@@ -29,5 +29,8 @@ export function openDatabase(path = MEMORY) {
   // NOT EXISTS does not change an existing table, so add the column here.
   const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
   if (!userColumns.includes('password_hash')) db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
+  const bookingColumns = db.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name);
+  if (!bookingColumns.includes('refund_cents')) db.exec('ALTER TABLE bookings ADD COLUMN refund_cents INTEGER');
+  if (!bookingColumns.includes('checked_in_at')) db.exec('ALTER TABLE bookings ADD COLUMN checked_in_at TEXT');
   return db;
 }

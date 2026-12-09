@@ -5,6 +5,8 @@ import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
 import { Router } from './router.js';
+import { applySecurityHeaders } from './securityHeaders.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
 
 const DEFAULT_PUBLIC_DIRECTORY = fileURLToPath(new URL('../../public/', import.meta.url));
 const CONTENT_TYPES = {
@@ -30,6 +32,8 @@ const STATUS_BY_CODE = {
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
   PAYMENT_DECLINED: 402,
+  INVALID: 400,
+  DUPLICATE: 409,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   EMAIL_TAKEN: 409,
@@ -43,7 +47,7 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-function sendError(response, status, code, message) {
+function sendError(response, status, code, message, details) {
   sendJson(response, status, { error: { code, message } });
 }
 
@@ -125,10 +129,22 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
   if (!router.match('GET', '/health')) {
     router.get('/health', () => ({ status: 200, body: { status: 'ok' } }));
   }
+  const loginLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 1000 });
+  const checkinLimiter = createRateLimiter({ limit: 20, windowMs: 60 * 1000 });
 
   return createServer(async (request, response) => {
+    applySecurityHeaders(response);
     try {
       const url = new URL(request.url, 'http://localhost');
+      const ip = request.socket?.remoteAddress ?? request.headers['x-forwarded-for']?.split(',')[0]?.trim() ?? 'unknown';
+      if (url.pathname === '/api/auth/login' && !loginLimiter.check(ip)) {
+        sendError(response, 429, 'RATE_LIMITED', 'Too many login attempts');
+        return;
+      }
+      if (url.pathname === '/api/checkin' && !checkinLimiter.check(ip)) {
+        sendError(response, 429, 'RATE_LIMITED', 'Too many check-in attempts');
+        return;
+      }
       const route = router.match(request.method ?? 'GET', url.pathname);
       const body = await readJsonBody(request);
 
@@ -149,7 +165,7 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
         return;
       }
       if (error instanceof DomainError) {
-        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message);
+        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message, error.details);
         return;
       }
       sendError(response, 500, 'INTERNAL_ERROR', 'An unexpected error occurred');

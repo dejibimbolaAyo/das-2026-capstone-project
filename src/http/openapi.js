@@ -318,8 +318,8 @@ export const openApiDocument = {
     '/api/bookings/{reference}/cancel': {
       post: {
         tags: ['Bookings'],
-        summary: 'Cancel an unpaid booking',
-        description: 'Cancels a `pending` booking and gives its seats back. Paid bookings need a refund, which arrives in Build 8.',
+        summary: 'Cancel a booking',
+        description: 'Cancels a pending booking or refunds a paid booking according to the event-start policy and gives its seats back.',
         operationId: 'cancel',
         security: asUser,
         parameters: [referenceParam],
@@ -331,6 +331,23 @@ export const openApiDocument = {
           409: errorResponse('The booking is paid or already cancelled.', ['INVALID_STATE', 'INVALID_TRANSITION']),
         },
       },
+    },
+    '/api/bookings/{reference}/cancel-preview': {
+      get: {
+        tags: ['Bookings'], summary: 'Preview a booking cancellation', operationId: 'previewCancel', security: asUser,
+        parameters: [referenceParam],
+        responses: { 200: { description: 'The refund amount in cents.', ...json({ type: 'object', properties: { refundCents: { type: 'integer' }, refundAmountCents: { type: 'integer' } } }) }, 401: errors.unauthenticated, 403: errors.forbidden, 404: errors.notFound },
+      },
+    },
+    '/api/waitlist': {
+      get: { tags: ['Bookings'], summary: 'My waitlist entries and offers', operationId: 'listWaitlist', security: asUser, responses: { 200: { description: 'Entries and offers.', ...json({ type: 'object' }) }, 401: errors.unauthenticated } },
+      post: { tags: ['Bookings'], summary: 'Join a sold-out tier waitlist', operationId: 'joinWaitlist', security: asUser, responses: { 201: { description: 'Waitlist entry.' , ...json({ type: 'object' }) }, 400: errors.validation, 401: errors.unauthenticated, 409: errorResponse('Not sold out or already joined.', ['NOT_SOLD_OUT', 'ALREADY_ON_WAITLIST']) } },
+    },
+    '/api/waitlist/offers/{offerId}/accept': {
+      post: { tags: ['Bookings'], summary: 'Accept a timed waitlist offer', operationId: 'acceptWaitlistOffer', security: asUser, parameters: [{ name: 'offerId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Offer accepted and booking created.', ...json({ type: 'object' }) }, 401: errors.unauthenticated, 403: errors.forbidden, 404: errors.notFound, 409: errorResponse('The offer expired.', ['OFFER_EXPIRED']) } },
+    },
+    '/api/checkin': {
+      post: { tags: ['Bookings'], summary: 'Check in a signed ticket', operationId: 'checkin', security: asUser, responses: { 200: { description: 'Ticket admitted.', ...json({ type: 'object' }) }, 400: errorResponse('Invalid ticket.', ['INVALID']), 401: errors.unauthenticated, 403: errors.forbidden, 409: errorResponse('Ticket already used.', ['DUPLICATE']) } },
     },
   },
   components: {

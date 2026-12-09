@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff ticket check-in</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <main>
+    <h1>Staff ticket check-in</h1>
+    <form id="checkin-form">
+      <label for="event-id">Event ID</label>
+      <input id="event-id" name="eventId" required>
+      <label for="staff-token">Staff Bearer token</label>
+      <input id="staff-token" name="token" required autocomplete="off">
+      <label for="ticket-code">Ticket code or QR payload</label>
+      <textarea id="ticket-code" name="code" rows="5" required></textarea>
+      <button type="submit">Check in</button>
+    </form>
+    <p id="result" role="status"></p>
+  </main>
+  <script src="/js/pages/checkin.js"></script>
+</body>
+</html>
