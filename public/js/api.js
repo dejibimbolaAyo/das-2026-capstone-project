@@ -114,6 +114,12 @@ export const createEvent = ({ title, city, venue, startsAt }) =>
   request('/api/events', { method: 'POST', body: { title, city, venue, startsAt } });
 export const addTier = (eventId, { name, priceCents, capacity }) =>
   request(`/api/events/${enc(eventId)}/tiers`, { method: 'POST', body: { name, priceCents, capacity } });
+export const updateEvent = (eventId, changes) =>
+  request(`/api/events/${enc(eventId)}`, { method: 'PATCH', body: changes });
+export const updateTier = (eventId, tierId, changes) =>
+  request(`/api/events/${enc(eventId)}/tiers/${enc(tierId)}`, { method: 'PATCH', body: changes });
+export const listEventBookings = (eventId, { limit = 20, offset = 0 } = {}) =>
+  request(`/api/events/${enc(eventId)}/bookings?limit=${limit}&offset=${offset}`);
 export const publishEvent = (eventId) => request(`/api/events/${enc(eventId)}/publish`, { method: 'POST' });
 export const unpublishEvent = (eventId) => request(`/api/events/${enc(eventId)}/unpublish`, { method: 'POST' });
 export const assignStaff = (eventId, email) =>

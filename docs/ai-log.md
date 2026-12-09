@@ -113,3 +113,16 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - The e2e run in Chrome (28 steps) passes with no console errors or CSP violations. The check-in page is not a phone camera screen as in the design: staff still paste the code.
   - TODO(me): look at each page yourself, especially on a phone-sized window, and note anything that looks wrong.
 
+
+### Prompt 4: organizer bookings and event editing
+- **What I asked:** The course README says an organizer can create, **edit** and publish events and tiers, and can **see bookings for their own events only**. We had neither. Build both in the API and the plain-JavaScript organizer page, with tests, following the course rules.
+- **What came back:** `PATCH /api/events/:id`, `PATCH /api/events/:id/tiers/:tierId` and `GET /api/events/:id/bookings` (paged, with attendee names and a money summary in whole cents); `updateTierDetails` and `listBookingsForEvent` in both repositories; `updateEvent`, `updateTier` and `listEventBookings` in `eventService`; the error code `TIER_BELOW_SOLD` (409); OpenAPI entries and a regenerated `docs/openapi.json`; edit forms and a Bookings table on `/organizer`; and `test/organizer.test.js` (runs on both repositories, 375 tests in total pass).
+- **What was wrong (or "nothing"):**
+  - The existing `updateTier` writes `sold` too. Using it for edits would overwrite the seat count with a stale value if a booking landed in between, which is the overselling bug from Build 5 again. I did not use it. A new `updateTierDetails` never touches `sold`, and the "capacity not below sold" rule is inside the SQL statement (`AND sold <= ?`), not only in the service.
+  - Raising a tier's capacity must give the new seats to the people waiting. `eventService` had no link to `seatService`, so I passed it in (`server.js` and the test helper changed). Without that, seats would sit free while the waitlist waited.
+  - The booking list hides `id`, `userId` and `chargeId`, and shows attendee names only (no email), because the organizer needs to see who is coming but not more.
+  - Status is not editable through the event PATCH, so publishing still goes through the publish route that checks for tiers. A test sends `status: "draft"` and checks it is ignored.
+  - A price change applies to new bookings only; a booking keeps its own `amountCents` (tested).
+  - The Chrome e2e script I use broke at first: it picked "the first text input" in the event card, which is now the edit form. I scoped it to the add-tier form. After that, 32 steps pass, including editing a tier and an event, a prefilled date, and the empty Bookings panel.
+  - Not checked in a browser: a Bookings table with real rows and the "Show more" button (it is covered over HTTP, not by clicking), and the layout on a phone-sized window. TODO(me): book a ticket, open Bookings on your event and write what you see.
+- **Rules I was unsure about:** whether an organizer may see an attendee's email. The README only says "see bookings for their own events only", so I chose the smaller set (name, reference, tier, quantity, amount, status).

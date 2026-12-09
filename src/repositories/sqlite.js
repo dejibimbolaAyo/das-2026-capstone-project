@@ -104,6 +104,11 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     updateTier: db.prepare(
       'UPDATE ticket_tiers SET name = ?, price_cents = ?, capacity = ?, sold = ? WHERE id = ?',
     ),
+    // The guard is in the statement: capacity may not drop below what is sold,
+    // even if a booking lands between the service's check and this update.
+    updateTierDetails: db.prepare(
+      'UPDATE ticket_tiers SET name = ?, price_cents = ?, capacity = ? WHERE id = ? AND sold <= ?',
+    ),
     listTiersForEvent: db.prepare('SELECT * FROM ticket_tiers WHERE event_id = ? ORDER BY rowid'),
 
     // THE OVERSELLING FIX. Checking for room and taking the seats happen in one
@@ -122,6 +127,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     ),
     findBookingByReference: db.prepare('SELECT * FROM bookings WHERE reference = ?'),
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC'),
+    listBookingsForEvent: db.prepare('SELECT * FROM bookings WHERE event_id = ? ORDER BY created_at DESC, rowid DESC'),
     updateBooking: db.prepare(
       `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?
        WHERE reference = ?`,
@@ -224,6 +230,9 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       sql.updateTier.run(tier.name, tier.priceCents, tier.capacity, tier.sold, tier.id);
       return findTier(tier.id);
     },
+    async updateTierDetails(tierId, { name, priceCents, capacity }) {
+      return sql.updateTierDetails.run(name, priceCents, capacity, tierId, capacity).changes === 1;
+    },
     async listTiersForEvent(eventId) {
       return sql.listTiersForEvent.all(eventId).map(toTier);
     },
@@ -260,6 +269,9 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     },
     async listBookingsForUser(userId) {
       return sql.listBookingsForUser.all(userId).map(toBooking);
+    },
+    async listBookingsForEvent(eventId) {
+      return sql.listBookingsForEvent.all(eventId).map(toBooking);
     },
     async updateBooking(booking) {
       sql.updateBooking.run(

@@ -23,7 +23,7 @@ function requireObject(input) {
   return input;
 }
 
-export function createEventService({ repository }) {
+export function createEventService({ repository, seatService }) {
   async function getEvent(eventId) {
     const event = await repository.findEvent(eventId);
     if (!event) throw new DomainError('NOT_FOUND', 'Event not found');
@@ -78,6 +78,73 @@ export function createEventService({ repository }) {
       };
       const saved = await repository.insertTier(tier);
       return { ...saved, seatsLeft: saved.capacity - saved.sold };
+    },
+
+    // Edit an event the caller owns. Only the fields sent change. Status is NOT
+    // editable here: publish and unpublish are their own actions.
+    async updateEvent(actorId, eventId, input) {
+      const organizerId = requireActor(actorId);
+      const changes = requireObject(input);
+      const event = await getOwnEvent(organizerId, eventId);
+      const next = { ...event };
+      if (changes.title !== undefined) next.title = requireText(changes.title, 'title');
+      if (changes.city !== undefined) next.city = requireText(changes.city, 'city');
+      if (changes.venue !== undefined) next.venue = String(changes.venue).trim();
+      if (changes.startsAt !== undefined) next.startsAt = requireDate(changes.startsAt, 'startsAt');
+      return withTiers(await repository.updateEvent(next));
+    },
+
+    // Edit a tier's name, price or capacity. Price changes apply to NEW bookings
+    // only (a booking stores its own amount). Capacity can never go below what is
+    // already sold; raising it hands the new seats to the waitlist first.
+    async updateTier(actorId, eventId, tierId, input) {
+      const organizerId = requireActor(actorId);
+      const changes = requireObject(input);
+      await getOwnEvent(organizerId, eventId);
+      const tier = await repository.findTier(tierId);
+      if (!tier || tier.eventId !== eventId) throw new DomainError('NOT_FOUND', 'Ticket tier not found');
+      const next = {
+        name: changes.name === undefined ? tier.name : requireText(changes.name, 'name'),
+        priceCents: changes.priceCents === undefined ? tier.priceCents : requireWholeNumber(changes.priceCents, 'priceCents', 0),
+        capacity: changes.capacity === undefined ? tier.capacity : requireWholeNumber(changes.capacity, 'capacity', 1),
+      };
+      if (!(await repository.updateTierDetails(tierId, next))) {
+        throw new DomainError('TIER_BELOW_SOLD', `Capacity cannot be lower than the ${tier.sold} tickets already sold or held`);
+      }
+      if (next.capacity > tier.capacity && seatService) await seatService.offerToWaitlist(tierId);
+      const saved = await repository.findTier(tierId);
+      return { ...saved, seatsLeft: saved.capacity - saved.sold };
+    },
+
+    // Bookings for one of the caller's own events, newest first, one page at a time.
+    // Attendees are shown by name only. Another organizer's event is FORBIDDEN.
+    async listEventBookings(actorId, eventId, { limit, offset } = {}) {
+      const organizerId = requireActor(actorId);
+      await getOwnEvent(organizerId, eventId);
+      const pageSize = limit === undefined ? DEFAULT_PAGE_SIZE : Math.min(requireWholeNumber(limit, 'limit', 1), MAX_PAGE_SIZE);
+      const start = offset === undefined ? 0 : requireWholeNumber(offset, 'offset', 0);
+      const all = await repository.listBookingsForEvent(eventId);
+      const tierNames = new Map((await repository.listTiersForEvent(eventId)).map((tier) => [tier.id, tier.name]));
+      const names = new Map();
+      const bookings = [];
+      for (const booking of all.slice(start, start + pageSize)) {
+        if (!names.has(booking.userId)) names.set(booking.userId, (await repository.findUserById(booking.userId))?.name ?? '');
+        const { id, userId, chargeId, ...visible } = booking;
+        bookings.push({ ...visible, attendeeName: names.get(userId), tierName: tierNames.get(booking.tierId) ?? '' });
+      }
+      const live = all.filter((booking) => booking.status === 'paid' || booking.status === 'checked_in');
+      return {
+        bookings,
+        total: all.length,
+        limit: pageSize,
+        offset: start,
+        // Money in whole cents, only from bookings that are paid or checked in.
+        summary: {
+          ticketsSold: live.reduce((sum, booking) => sum + booking.quantity, 0),
+          revenueCents: live.reduce((sum, booking) => sum + booking.amountCents, 0),
+          checkedIn: all.filter((booking) => booking.status === 'checked_in').reduce((sum, booking) => sum + booking.quantity, 0),
+        },
+      };
     },
 
     async publishEvent(actorId, eventId) {

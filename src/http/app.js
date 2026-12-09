@@ -50,6 +50,8 @@ const STATUS_BY_CODE = {
   ALREADY_USED: 409,
   TICKET_VOID: 409,
   RATE_LIMITED: 429,
+  // Build 11: organizer edits
+  TIER_BELOW_SOLD: 409,
 };
 
 function sendJson(response, status, body) {

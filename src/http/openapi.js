@@ -186,6 +186,63 @@ export const openApiDocument = {
         parameters: [eventIdParam],
         responses: { 200: { description: 'The event and its tiers.', ...json(ref('EventDetail')) }, 404: errors.notFound },
       },
+      patch: {
+        tags: ['Events'],
+        summary: 'Edit an event',
+        description: 'Only the organizer who owns the event. Send only the fields to change. Status is not editable here: use publish and unpublish.',
+        operationId: 'updateEvent',
+        security: asUser,
+        parameters: [eventIdParam],
+        requestBody: { required: true, ...json(ref('EventChanges')) },
+        responses: {
+          200: { description: 'The updated event.', ...json(ref('EventDetail')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+        },
+      },
+    },
+    '/api/events/{id}/tiers/{tierId}': {
+      patch: {
+        tags: ['Events'],
+        summary: 'Edit a ticket tier',
+        description:
+          'Only the organizer who owns the event. A price change applies to NEW bookings only. Capacity cannot go below the tickets already sold or held. Raising it offers the new seats to the waitlist.',
+        operationId: 'updateTier',
+        security: asUser,
+        parameters: [eventIdParam, { name: 'tierId', in: 'path', required: true, description: 'Tier id', schema: { type: 'string' } }],
+        requestBody: { required: true, ...json(ref('TierChanges')) },
+        responses: {
+          200: { description: 'The updated tier.', ...json(ref('Tier')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('Capacity is lower than the tickets sold or held.', ['TIER_BELOW_SOLD']),
+        },
+      },
+    },
+    '/api/events/{id}/bookings': {
+      get: {
+        tags: ['Events'],
+        summary: 'Bookings for my event',
+        description: 'Only the organizer who owns the event sees its bookings. Newest first, one page at a time, with attendee names and a money summary in whole cents.',
+        operationId: 'listEventBookings',
+        security: asUser,
+        parameters: [
+          eventIdParam,
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } },
+          { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0 } },
+        ],
+        responses: {
+          200: { description: 'One page of bookings.', ...json(ref('EventBookings')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+        },
+      },
     },
     '/api/events/{id}/tiers': {
       post: {
@@ -565,6 +622,45 @@ export const openApiDocument = {
             properties: { organizerId: { type: 'string' }, tiers: { type: 'array', items: ref('Tier') } },
           },
         ],
+      },
+      EventChanges: {
+        type: 'object',
+        description: 'Any of these. Fields you leave out stay as they are.',
+        properties: {
+          title: { type: 'string' },
+          city: { type: 'string' },
+          venue: { type: 'string' },
+          startsAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      TierChanges: {
+        type: 'object',
+        description: 'Any of these. Fields you leave out stay as they are.',
+        properties: {
+          name: { type: 'string' },
+          priceCents: { type: 'integer', minimum: 0 },
+          capacity: { type: 'integer', minimum: 1 },
+        },
+      },
+      EventBookings: {
+        type: 'object',
+        properties: {
+          bookings: {
+            type: 'array',
+            items: { allOf: [ref('Booking'), { type: 'object', properties: { attendeeName: { type: 'string' }, tierName: { type: 'string' } } }] },
+          },
+          total: { type: 'integer' },
+          limit: { type: 'integer' },
+          offset: { type: 'integer' },
+          summary: {
+            type: 'object',
+            properties: {
+              ticketsSold: { type: 'integer', description: 'Tickets in paid or checked-in bookings.' },
+              revenueCents: { type: 'integer', description: 'Whole cents from paid or checked-in bookings.' },
+              checkedIn: { type: 'integer' },
+            },
+          },
+        },
       },
       NewTier: {
         type: 'object',

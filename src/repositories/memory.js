@@ -60,6 +60,14 @@ export function createMemoryRepository() {
       tiers.set(tier.id, copy(tier));
       return copy(tier);
     },
+    // Edit name, price and capacity ONLY. `sold` is never touched, and capacity
+    // may not drop below it. Same contract as sqlite.js: true if it changed.
+    async updateTierDetails(tierId, { name, priceCents, capacity }) {
+      const tier = tiers.get(tierId);
+      if (!tier || capacity < tier.sold) return false;
+      Object.assign(tier, { name, priceCents, capacity });
+      return true;
+    },
     async listTiersForEvent(eventId) {
       return [...tiers.values()].filter((tier) => tier.eventId === eventId).map(copy);
     },
@@ -90,6 +98,10 @@ export function createMemoryRepository() {
     async listBookingsForUser(userId) {
       // Newest first, the same order as sqlite.js.
       return [...bookings.values()].filter((booking) => booking.userId === userId).reverse().map(copy);
+    },
+    // Every booking for one event, newest first (same order as sqlite.js).
+    async listBookingsForEvent(eventId) {
+      return [...bookings.values()].filter((booking) => booking.eventId === eventId).reverse().map(copy);
     },
     async updateBooking(booking) {
       bookings.set(booking.reference, copy(booking));

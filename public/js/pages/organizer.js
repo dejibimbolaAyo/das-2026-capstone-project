@@ -51,6 +51,126 @@ function buildNewEventForm() {
   });
 }
 
+// ---- editing ----
+
+// The API stores an exact instant; <input type="datetime-local"> wants local time.
+function toLocalInput(iso) {
+  const date = new Date(iso);
+  const pad = (number) => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// 250000 -> "2500", 250050 -> "2500.50". Whole cents in, text out.
+function centsToNaira(cents) {
+  return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
+}
+
+function editEventForm(event) {
+  const error = message('error');
+  const button = el('button', { type: 'submit', class: 'primary', text: 'Save changes' });
+  const form = el('form', { class: 'inline-form', 'aria-label': `Edit ${event.title}` }, [
+    field(`edit-title-${event.id}`, 'Event name', { type: 'text', required: true, value: event.title }),
+    field(`edit-city-${event.id}`, 'City', { type: 'text', required: true, value: event.city }),
+    field(`edit-venue-${event.id}`, 'Venue', { type: 'text', value: event.venue }),
+    field(`edit-starts-${event.id}`, 'Date and time', { type: 'datetime-local', required: true, value: toLocalInput(event.startsAt) }),
+    button,
+    error,
+  ]);
+  handle(form, error, button, async (data) => {
+    await api.updateEvent(event.id, {
+      title: data.get(`edit-title-${event.id}`),
+      city: data.get(`edit-city-${event.id}`),
+      venue: data.get(`edit-venue-${event.id}`),
+      startsAt: new Date(data.get(`edit-starts-${event.id}`)).toISOString(),
+    });
+    load();
+  });
+  return form;
+}
+
+function editTierForm(event, tier) {
+  const error = message('error');
+  const button = el('button', { type: 'submit', text: 'Save tier' });
+  const id = `${event.id}-${tier.id}`;
+  const form = el('form', { class: 'inline-form', 'aria-label': `Edit the ${tier.name} tier` }, [
+    field(`edit-tier-name-${id}`, 'Tier name', { type: 'text', required: true, value: tier.name }),
+    field(`edit-tier-price-${id}`, 'Price (₦)', { type: 'text', inputmode: 'decimal', required: true, value: centsToNaira(tier.priceCents) }),
+    // Never below what is already sold or held: the server enforces it too.
+    field(`edit-tier-seats-${id}`, `Seats (${tier.sold} sold)`, { type: 'number', min: Math.max(1, tier.sold), required: true, value: tier.capacity }),
+    button,
+    error,
+  ]);
+  handle(form, error, button, async (data) => {
+    const priceCents = parseNairaToCents(data.get(`edit-tier-price-${id}`));
+    if (priceCents === null) throw new Error('Price must be a number like 2500 or 2500.50');
+    await api.updateTier(event.id, tier.id, {
+      name: data.get(`edit-tier-name-${id}`),
+      priceCents,
+      capacity: Number(data.get(`edit-tier-seats-${id}`)),
+    });
+    load();
+  });
+  return form;
+}
+
+// ---- bookings for one event ----
+
+const PAGE = 20;
+
+function bookingsPanel(event) {
+  const body = el('tbody');
+  const summary = el('p', { class: 'meta' });
+  const status = message('status');
+  const more = el('button', { type: 'button', text: 'Show more', hidden: true });
+  let offset = 0;
+  let loaded = false;
+
+  async function loadPage() {
+    status.textContent = 'Loading…';
+    try {
+      const page = await api.listEventBookings(event.id, { limit: PAGE, offset });
+      for (const booking of page.bookings) {
+        body.append(
+          el('tr', {}, [
+            el('td', { text: booking.attendeeName || 'Unknown' }),
+            el('td', { text: booking.reference }),
+            el('td', { text: booking.tierName }),
+            el('td', { text: String(booking.quantity) }),
+            el('td', { text: formatMoney(booking.amountCents) }),
+            el('td', { text: booking.status.replace('_', ' ') }),
+          ]),
+        );
+      }
+      offset += page.bookings.length;
+      more.hidden = offset >= page.total;
+      summary.textContent = `${page.summary.ticketsSold} tickets sold · ${formatMoney(page.summary.revenueCents)} · ${page.summary.checkedIn} checked in`;
+      status.textContent = page.total === 0 ? 'No bookings yet.' : `Showing ${offset} of ${page.total}`;
+    } catch (failure) {
+      status.textContent = `Could not load bookings. ${failure.message}`;
+    }
+  }
+
+  more.addEventListener('click', loadPage);
+  return el('details', { class: 'disclosure', ontoggle: (toggled) => {
+    if (toggled.target.open && !loaded) {
+      loaded = true;
+      loadPage();
+    }
+  } }, [
+    el('summary', { text: 'Bookings' }),
+    summary,
+    el('div', { class: 'table-wrap' }, [
+      el('table', { class: 'data-table' }, [
+        el('caption', { class: 'sr-only', text: `Bookings for ${event.title}` }),
+        el('thead', {}, [el('tr', {}, ['Attendee', 'Reference', 'Tier', 'Qty', 'Amount', 'Status'].map((heading) => el('th', { scope: 'col', text: heading })))]),
+        body,
+      ]),
+    ]),
+    status,
+    more,
+  ]);
+}
+
 // ---- one event ----
 
 function tierForm(event) {
@@ -121,9 +241,14 @@ function eventItem(event) {
     el('p', { class: 'meta', text: `${event.venue}, ${event.city} · ${formatDate(event.startsAt)}` }),
     event.tiers.length === 0
       ? el('p', { class: 'notice', text: 'No tiers yet. Add one before you can publish.' })
-      : el('ul', { class: 'plain' }, event.tiers.map((t) => el('li', { text: `${t.name} · ${formatMoney(t.priceCents)} · ${t.sold}/${t.capacity} sold` }))),
+      : el('ul', { class: 'plain' }, event.tiers.map((t) => el('li', {}, [
+          el('span', { text: `${t.name} · ${formatMoney(t.priceCents)} · ${t.sold}/${t.capacity} sold` }),
+          el('details', { class: 'disclosure' }, [el('summary', { text: `Edit ${t.name}` }), editTierForm(event, t)]),
+        ]))),
+    el('details', { class: 'disclosure' }, [el('summary', { text: 'Edit event details' }), editEventForm(event)]),
     tierForm(event),
     staffForm(event),
+    bookingsPanel(event),
     el('div', { class: 'actions' }, [toggle]),
     error,
   ]);

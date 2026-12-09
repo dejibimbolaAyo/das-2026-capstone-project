@@ -81,6 +81,26 @@ export function registerApiRoutes(
     body: await eventService.addTier(requireRole(request, 'organizer').id, params.id, body),
   }));
 
+  // Edit an event or one of its tiers. Only the organizer who owns it.
+  router.patch('/api/events/:id', async ({ request, params, body }) => ({
+    status: 200,
+    body: await eventService.updateEvent(requireRole(request, 'organizer').id, params.id, body),
+  }));
+
+  router.patch('/api/events/:id/tiers/:tierId', async ({ request, params, body }) => ({
+    status: 200,
+    body: await eventService.updateTier(requireRole(request, 'organizer').id, params.id, params.tierId, body),
+  }));
+
+  // Who booked MY event. Organizers see their own events only.
+  router.get('/api/events/:id/bookings', async ({ request, params, query }) => ({
+    status: 200,
+    body: await eventService.listEventBookings(requireRole(request, 'organizer').id, params.id, {
+      limit: toNumber(query.limit),
+      offset: toNumber(query.offset),
+    }),
+  }));
+
   router.post('/api/events/:id/publish', async ({ request, params }) => ({
     status: 200,
     body: await eventService.publishEvent(requireRole(request, 'organizer').id, params.id),

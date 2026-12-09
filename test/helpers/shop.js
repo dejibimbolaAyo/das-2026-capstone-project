@@ -14,8 +14,8 @@ export const NOW = '2026-11-01T09:00:00Z';
 export function createShop(repository, { holdMinutes = 10, offerMinutes = 15 } = {}) {
   const clock = createFakeClock(NOW);
   const gateway = createMockPaymentGateway();
-  const events = createEventService({ repository });
   const seats = createSeatService({ repository, offerMinutes, now: clock });
+  const events = createEventService({ repository, seatService: seats });
   const bookings = createBookingService({ repository, paymentGateway: gateway, seatService: seats, holdMinutes, now: clock });
   const waitlist = createWaitlistService({ repository, seatService: seats, bookingService: bookings, now: clock });
 
