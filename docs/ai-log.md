@@ -104,3 +104,12 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - Not checked: a phone camera scanning the QR from the screen, screen readers, and small screens beyond the default layout.
   - TODO(me): anything you find when you click through the pages yourself.
 
+### Prompt 3: restyle the pages to the Gatepass design
+- **What I asked:** Look at the design canvas, then restyle the existing plain-HTML pages to match it, keeping the behaviour and the strict Content-Security-Policy.
+- **What came back:** A new `public/css/styles.css` using the design's colours, fonts and components, self-hosted fonts in `public/fonts/` with `public/css/fonts.css`, a header and footer built by `nav.js` (brand mark, active link, user chip), a hero with filters and tinted date cards on the home page, a two-column event page with a "Choose tickets" panel, log-in and sign-up tabs with role cards, and styled tickets, organizer and check-in pages.
+- **What was wrong (or "nothing"):**
+  - The design uses inline `style="..."` everywhere and loads fonts from Google, and both are blocked by our Content-Security-Policy. All styles moved into the stylesheet, and the fonts were downloaded and self-hosted. They are variable fonts, so my first download saved the same file several times; I kept one per family and subset (4 files).
+  - The design has event photos, categories, descriptions, organizer names, a multi-tier cart, configurable refund rules, organizer dashboard statistics and a "pass on this offer" action that our backend does not have. I did not build those: the cards use a coloured date block instead of a photo, and the event page shows only facts we have. They need backend work and are listed as gaps.
+  - The e2e run in Chrome (28 steps) passes with no console errors or CSP violations. The check-in page is not a phone camera screen as in the design: staff still paste the code.
+  - TODO(me): look at each page yourself, especially on a phone-sized window, and note anything that looks wrong.
+

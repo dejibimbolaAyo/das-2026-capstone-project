@@ -3,6 +3,12 @@ import { renderNav } from '../nav.js';
 import { loadSession } from '../session.js';
 import { el, clear, formatMoney, formatDate, formatCountdown } from '../ui.js';
 
+function seatsPill(left) {
+  if (left === 0) return el('span', { class: 'pill pill-grey', text: 'Sold out' });
+  if (left <= 5) return el('span', { class: 'pill pill-orange', text: `Only ${left} left` });
+  return el('span', { class: 'pill pill-green', text: 'On sale' });
+}
+
 renderNav();
 
 const page = document.querySelector('#page');
@@ -31,17 +37,34 @@ async function showEvent(notice) {
     showError(error.code === 'NOT_FOUND' ? 'We could not find that event.' : `Could not load the event: ${error.message}`);
     return;
   }
-  document.title = `${event.title} | Event Ticketing`;
+  document.title = `${event.title} | Gatepass`;
   clear(page);
+  const fact = (label, value) => el('div', { class: 'fact' }, [el('span', { class: 'fact-label', text: label }), el('b', { text: value })]);
   page.append(
-    el('h1', { text: event.title }),
-    el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
-    el('p', { class: 'meta', text: formatDate(event.startsAt) }),
+    el('a', { class: 'back-link', href: '/', text: '← All events' }),
+    el('div', { class: 'event-head' }, [
+      el('div', {}, [seatsPill(event.seatsLeft)]),
+      el('h1', { text: event.title }),
+      el('p', { class: 'meta', text: `${formatDate(event.startsAt)} · ${[event.venue, event.city].filter(Boolean).join(', ')}` }),
+    ]),
     el('p', { role: 'alert', class: 'error', id: 'notice', text: notice ?? '' }),
-    el('h2', { text: 'Tickets' }),
-    event.tiers.length === 0
-      ? el('p', { class: 'status', text: 'No tickets are on sale yet.' })
-      : el('ul', { class: 'tier-list' }, event.tiers.map((tier) => tierRow(event, tier))),
+    el('div', { class: 'event-layout' }, [
+      el('div', { class: 'event-main' }, [
+        el('div', { class: 'facts' }, [
+          fact('When', formatDate(event.startsAt)),
+          fact('Where', [event.venue, event.city].filter(Boolean).join(', ')),
+          fact('Refund policy', '100% until 7 days before, 50% until 2 days before'),
+          fact('Entry', 'QR ticket scanned at the gate'),
+        ]),
+      ]),
+      el('aside', { class: 'event-aside', 'aria-label': 'Tickets' }, [
+        el('h2', { text: 'Choose tickets' }),
+        event.tiers.length === 0
+          ? el('p', { class: 'status', text: 'No tickets are on sale yet.' })
+          : el('ul', { class: 'tier-list' }, event.tiers.map((tier) => tierRow(event, tier))),
+        el('p', { class: 'hint', text: 'Your seats are held for 10 minutes once you book.' }),
+      ]),
+    ]),
     el('section', { id: 'checkout', 'aria-live': 'polite' }),
   );
 
@@ -128,14 +151,11 @@ function tierRow(event, tier) {
   const soldOut = tier.seatsLeft === 0;
   const max = Math.min(10, tier.seatsLeft);
   return el('li', { class: 'tier' }, [
-    el('div', { class: 'tier-info' }, [
-      el('h3', { text: tier.name }),
-      el('p', { class: 'price', text: formatMoney(tier.priceCents) }),
-      soldOut
-        ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
-        : el('p', { class: 'meta', text: `${tier.seatsLeft} seats left` }),
-    ]),
-    ...tierActions(event, tier, max),
+    el('div', { class: 'tier-top' }, [el('h3', { text: tier.name }), el('span', { class: 'price', text: formatMoney(tier.priceCents) })]),
+    soldOut
+      ? el('span', { class: 'pill pill-grey', text: 'Sold out' })
+      : el('span', { class: `pill ${tier.seatsLeft <= 5 ? 'pill-orange' : 'pill-grey'}`, text: `${tier.seatsLeft} left` }),
+    el('div', { class: 'tier-actions' }, tierActions(event, tier, max)),
   ]);
 }
 
@@ -153,8 +173,7 @@ function showCheckout(event, tier, booking) {
   const payButton = el('button', { type: 'submit', class: 'primary', text: `Pay ${formatMoney(booking.amountCents)}` });
 
   const form = el('form', { class: 'pay-form' }, [
-    el('label', { for: 'card', text: 'Payment method (test only, no real cards)' }),
-    select,
+    el('div', { class: 'field' }, [el('label', { for: 'card', text: 'Payment method' }), select]),
     payButton,
   ]);
 
@@ -203,6 +222,7 @@ function showCheckout(event, tier, booking) {
     el('p', { class: 'price', text: `Total ${formatMoney(booking.amountCents)}` }),
     el('p', { class: 'meta', text: `Booking reference ${booking.reference}` }),
     timer,
+    el('p', { class: 'simulated', text: 'Simulated payment. No real money moves. Choose the declined test card to see a failure.' }),
     form,
     errorBox,
   );
@@ -213,11 +233,15 @@ function showConfirmation(event, tier, booking) {
   clear(page);
   page.append(
     el('h1', { text: 'You are booked' }),
-    el('p', { text: `${booking.quantity} × ${tier.name} for ${event.title}` }),
-    el('p', { class: 'price', text: `Paid ${formatMoney(booking.amountCents)}` }),
-    el('p', { text: `Reference: ${booking.reference}` }),
-    el('p', {}, [el('a', { href: '/tickets', text: 'See my ticket and its QR code' })]),
-    el('p', {}, [el('a', { href: '/', text: 'Back to all events' })]),
+    el('div', { class: 'panel' }, [
+      el('p', { text: `${booking.quantity} × ${tier.name} for ${event.title}` }),
+      el('p', { class: 'price', text: `Paid ${formatMoney(booking.amountCents)}` }),
+      el('p', { class: 'meta', text: `Reference ${booking.reference}` }),
+      el('div', { class: 'actions' }, [
+        el('a', { class: 'button primary', href: '/tickets', text: 'See my ticket and QR code' }),
+        el('a', { class: 'button', href: '/', text: 'Back to all events' }),
+      ]),
+    ]),
   );
 }
 

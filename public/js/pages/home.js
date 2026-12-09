@@ -1,6 +1,6 @@
 import * as api from '../api.js';
 import { renderNav } from '../nav.js';
-import { el, clear, formatMoney, formatDate } from '../ui.js';
+import { el, clear, formatMoney } from '../ui.js';
 
 renderNav();
 
@@ -25,15 +25,34 @@ function readFilters() {
   };
 }
 
+// A tint per event, the same every time, so the grid has some colour without photos.
+const tintFor = (id) => `tint-${[...String(id)].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 6}`;
+
+function seatsPill(left) {
+  if (left === 0) return el('span', { class: 'pill pill-grey', text: 'Sold out' });
+  if (left <= 5) return el('span', { class: 'pill pill-orange', text: `${left} left` });
+  return el('span', { class: 'pill pill-green', text: 'On sale' });
+}
+
 function card(event) {
+  const date = new Date(event.startsAt);
+  const when = date.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   return el('li', { class: 'card' }, [
-    el('h2', {}, [el('a', { href: `/event?id=${encodeURIComponent(event.id)}`, text: event.title })]),
-    el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
-    el('p', { class: 'meta', text: formatDate(event.startsAt) }),
-    event.minPriceCents === null ? null : el('p', { class: 'price', text: `From ${formatMoney(event.minPriceCents)}` }),
-    event.seatsLeft === 0
-      ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
-      : el('p', { class: 'meta', text: `${event.seatsLeft} seats left` }),
+    el('a', { class: 'card-link', href: `/event?id=${encodeURIComponent(event.id)}` }, [
+      el('div', { class: `card-cover ${tintFor(event.id)}`, 'aria-hidden': 'true' }, [
+        el('span', { class: 'cover-month', text: date.toLocaleString('en-GB', { month: 'short' }) }),
+        el('span', { class: 'cover-day', text: String(date.getDate()) }),
+      ]),
+      el('div', { class: 'card-body' }, [
+        el('div', { class: 'card-top' }, [el('span', { class: 'when', text: when }), seatsPill(event.seatsLeft)]),
+        el('h2', { text: event.title }),
+        el('p', { class: 'meta', text: [event.venue, event.city].filter(Boolean).join(', ') }),
+        el('div', { class: 'card-foot' }, [
+          el('span', { class: 'meta', text: event.minPriceCents === null ? 'No tickets yet' : event.seatsLeft === 0 ? 'Sold out' : 'From' }),
+          event.minPriceCents === null ? null : el('span', { class: 'price', text: formatMoney(event.minPriceCents) }),
+        ]),
+      ]),
+    ]),
   ]);
 }
 

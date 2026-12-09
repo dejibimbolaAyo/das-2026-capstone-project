@@ -30,7 +30,7 @@ function build(form, { title, titleId, submitText, fields, run }) {
 }
 
 build(document.querySelector('#login-form'), {
-  title: 'Log in',
+  title: 'Welcome back',
   titleId: 'login-title',
   submitText: 'Log in',
   fields: [
@@ -48,13 +48,18 @@ build(document.querySelector('#signup-form'), {
     field('signup-name', 'Name', { type: 'text', required: true, autocomplete: 'name' }),
     field('signup-email', 'Email', { type: 'email', required: true, autocomplete: 'email' }),
     field('signup-password', 'Password (at least 8 characters)', { type: 'password', required: true, minlength: 8, autocomplete: 'new-password' }),
-    el('div', { class: 'field' }, [
-      el('label', { for: 'signup-role', text: 'I am an' }),
-      el('select', { id: 'signup-role', name: 'signup-role' }, [
-        el('option', { value: 'attendee', text: 'attendee (I buy tickets)' }),
-        el('option', { value: 'organizer', text: 'organizer (I run events)' }),
-        el('option', { value: 'staff', text: 'staff member (I scan tickets)' }),
-      ]),
+    el('fieldset', { class: 'roles' }, [
+      el('legend', { text: 'How will you use Gatepass?' }),
+      ...[
+        ['attendee', 'Attendee', 'Browse events, book tickets, join waitlists.'],
+        ['organizer', 'Organizer', 'Publish events and manage ticket tiers.'],
+        ['staff', 'Staff', 'Scan tickets at the gate for events you are assigned to.'],
+      ].map(([value, title, detail]) =>
+        el('label', { class: 'role-option' }, [
+          el('input', { type: 'radio', name: 'signup-role', value, checked: value === 'attendee' }),
+          el('span', {}, [el('strong', { text: title }), detail]),
+        ]),
+      ),
     ]),
   ],
   run: (data) =>
@@ -66,6 +71,27 @@ build(document.querySelector('#signup-form'), {
     }),
 });
 
+// Tabs: Log in / Create account. Arrow keys move between them.
+const tabs = [document.querySelector('#tab-login'), document.querySelector('#tab-signup')];
+function selectTab(tab) {
+  for (const other of tabs) {
+    const selected = other === tab;
+    other.setAttribute('aria-selected', String(selected));
+    other.tabIndex = selected ? 0 : -1;
+    document.getElementById(other.getAttribute('aria-controls')).hidden = !selected;
+  }
+}
+tabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const target = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    selectTab(target);
+    target.focus();
+  });
+});
+if (new URLSearchParams(location.search).get('tab') === 'signup') selectTab(tabs[1]);
+
 if (loadSession()) {
-  document.querySelector('main').prepend(el('p', { class: 'status', role: 'status', text: 'You are already logged in. Logging in again replaces that session.' }));
+  document.querySelector('.auth-card').prepend(el('p', { class: 'status', role: 'status', text: 'You are already logged in. Logging in again replaces that session.' }));
 }

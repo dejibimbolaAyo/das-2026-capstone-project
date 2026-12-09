@@ -5,22 +5,50 @@ import { setSessionExpiredHandler } from './api.js';
 import { clearSession, loadSession } from './session.js';
 import { el, clear } from './ui.js';
 
+const NS = 'http://www.w3.org/2000/svg';
+
+// The ticket mark from the design, built with the DOM so the page needs no inline markup.
+function logoMark() {
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [name, value] of Object.entries({
+    width: '26', height: '26', viewBox: '0 0 24 24', fill: 'none', stroke: '#2F3FE0',
+    'stroke-width': '2', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  })) svg.setAttribute(name, value);
+  const outline = document.createElementNS(NS, 'path');
+  outline.setAttribute('d', 'M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z');
+  const perforation = document.createElementNS(NS, 'path');
+  perforation.setAttribute('d', 'M14 5v14');
+  perforation.setAttribute('stroke-dasharray', '2 2.5');
+  svg.append(outline, perforation);
+  return svg;
+}
+
+function initials(name) {
+  return String(name ?? '?').trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('') || '?';
+}
+
 export function renderNav() {
-  const nav = document.querySelector('#nav');
-  clear(nav);
+  const header = document.querySelector('.site-header');
+  clear(header);
   const session = loadSession();
   const role = session?.user?.role;
+  const path = location.pathname.replace(/\/$/, '') || '/';
 
   const links = [['/', 'Events']];
   if (role === 'attendee') links.push(['/tickets', 'My tickets']);
   if (role === 'organizer') links.push(['/organizer', 'My events']);
   if (role === 'staff') links.push(['/checkin', 'Check-in']);
   links.push(['/docs', 'API docs']);
-  nav.append(...links.map(([href, text]) => el('a', { href, text })));
+  const isCurrent = (href) => path === href || (href === '/' && path === '/event');
 
+  const nav = el('nav', { id: 'nav', 'aria-label': 'Main' }, links.map(([href, text]) => el('a', { href, text, 'aria-current': isCurrent(href) ? 'page' : false })));
+  nav.append(el('span', { class: 'nav-spacer' }));
   if (session) {
     nav.append(
-      el('span', { class: 'who', text: `${session.user.name} (${role})` }),
+      el('span', { class: 'user-chip' }, [
+        el('span', { class: 'avatar', 'aria-hidden': 'true', text: initials(session.user.name) }),
+        el('span', {}, [`${session.user.name} `, el('span', { class: 'role-tag', text: `(${role})` })]),
+      ]),
       el('button', {
         type: 'button',
         class: 'link',
@@ -32,7 +60,21 @@ export function renderNav() {
       }),
     );
   } else {
-    nav.append(el('a', { href: '/login', text: 'Log in' }));
+    nav.append(el('a', { href: '/login', text: 'Log in', 'aria-current': path === '/login' ? 'page' : false }));
+  }
+
+  const brand = el('a', { class: 'brand', href: '/' }, [logoMark(), el('span', { text: 'Gatepass' })]);
+  header.append(el('div', { class: 'header-inner' }, [brand, nav]));
+
+  if (!document.querySelector('.site-footer')) {
+    document.body.append(
+      el('footer', { class: 'site-footer' }, [
+        el('div', { class: 'footer-inner' }, [
+          el('span', { text: 'Gatepass · Payments are simulated. No real money moves.' }),
+          el('span', { text: 'Every seat sold once. Every ticket checked at the door.' }),
+        ]),
+      ]),
+    );
   }
 }
 

@@ -3,20 +3,27 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Log in | Event Ticketing</title>
+    <title>Log in | Gatepass</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/css/styles.css">
   </head>
   <body>
-    <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
-      <nav id="nav" aria-label="Main"></nav>
-    </header>
+    <header class="site-header"></header>
     <main>
-      <h1>Log in or create an account</h1>
-      <div class="two-columns">
-        <form id="login-form" class="panel" aria-labelledby="login-title"></form>
-        <form id="signup-form" class="panel" aria-labelledby="signup-title"></form>
+      <div class="auth">
+        <section class="auth-brand" aria-label="About Gatepass">
+          <h1>Every seat sold once. Every ticket checked at the door.</h1>
+          <p>Organizers publish events, attendees book and pay, and gate staff scan signed QR tickets. One account, one role each.</p>
+          <p>Payments are simulated. No real money moves.</p>
+        </section>
+        <section class="auth-card">
+          <div class="tabs" role="tablist" aria-label="Account">
+            <button type="button" role="tab" id="tab-login" aria-controls="login-form" aria-selected="true">Log in</button>
+            <button type="button" role="tab" id="tab-signup" aria-controls="signup-form" aria-selected="false" tabindex="-1">Create account</button>
+          </div>
+          <form id="login-form" role="tabpanel" aria-labelledby="login-title"></form>
+          <form id="signup-form" role="tabpanel" aria-labelledby="signup-title" hidden></form>
+        </section>
       </div>
     </main>
     <script type="module" src="/js/pages/login.js"></script>

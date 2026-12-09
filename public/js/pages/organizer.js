@@ -28,10 +28,12 @@ function buildNewEventForm() {
   const button = el('button', { type: 'submit', class: 'primary', text: 'Create draft' });
   newEventForm.append(
     el('h2', { id: 'new-event-title', text: 'New event' }),
-    field('title', 'Title', { type: 'text', required: true }),
-    field('city', 'City', { type: 'text', required: true }),
-    field('venue', 'Venue', { type: 'text' }),
-    field('startsAt', 'Starts', { type: 'datetime-local', required: true }),
+    el('div', { class: 'form-grid' }, [
+      field('title', 'Event name', { type: 'text', required: true }),
+      field('city', 'City', { type: 'text', required: true }),
+      field('venue', 'Venue', { type: 'text' }),
+      field('startsAt', 'Date and time', { type: 'datetime-local', required: true }),
+    ]),
     button,
     error,
   );
@@ -118,7 +120,7 @@ function eventItem(event) {
     ]),
     el('p', { class: 'meta', text: `${event.venue}, ${event.city} · ${formatDate(event.startsAt)}` }),
     event.tiers.length === 0
-      ? el('p', { class: 'status', text: 'No tiers yet. Add one before you can publish.' })
+      ? el('p', { class: 'notice', text: 'No tiers yet. Add one before you can publish.' })
       : el('ul', { class: 'plain' }, event.tiers.map((t) => el('li', { text: `${t.name} · ${formatMoney(t.priceCents)} · ${t.sold}/${t.capacity} sold` }))),
     tierForm(event),
     staffForm(event),

@@ -26,7 +26,7 @@ function qrBlock(booking) {
       clear(box);
       box.append(
         qrSvg(code, { label: `QR code for booking ${booking.reference}` }),
-        el('p', { class: 'meta', text: 'Show this at the door. Do not share a photo of it: whoever is scanned first is admitted.' }),
+        el('p', { class: 'meta', text: 'Signed ticket. Show this at the gate. It scans once, so do not share a photo of it.' }),
       );
     } catch (error) {
       clear(box);
@@ -95,7 +95,7 @@ function bookingItem(b) {
     ]),
     el('p', { class: 'meta', text: `${b.event?.venue ?? ''}, ${b.event?.city ?? ''} · ${b.event ? formatDate(b.event.startsAt) : ''}` }),
     el('p', { text: `${b.quantity} × ${b.tierName ?? 'ticket'} · ${formatMoney(b.amountCents)}` }),
-    el('p', { class: 'meta', text: `Reference ${b.reference}` }),
+    el('p', { class: 'meta' }, ['Reference ', el('span', { class: 'ref', text: b.reference })]),
     b.refundCents > 0 ? el('p', { text: `Refunded ${formatMoney(b.refundCents)}` }) : null,
     b.checkedInAt ? el('p', { class: 'meta', text: `Checked in ${formatDate(b.checkedInAt)}` }) : null,
     el('div', { class: 'actions' }, actions),
@@ -157,7 +157,7 @@ async function load() {
     clear(bookingsList);
     clear(offersBox);
     if (entries.length > 0) {
-      offersBox.append(el('h2', { text: 'Waitlist' }), el('ul', { class: 'stack' }, entries.map(offerItem)));
+      offersBox.append(el('h2', { class: 'section-title', text: 'A seat opened up, or you are waiting' }), el('ul', { class: 'stack' }, entries.map(offerItem)));
     }
     status.replaceChildren(...(bookings.length === 0 ? ['You have no tickets yet. ', el('a', { href: '/', text: 'Find an event' })] : []));
     bookingsList.append(...bookings.map(bookingItem));
