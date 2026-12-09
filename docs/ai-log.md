@@ -3,12 +3,20 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 1
+
+### Prompt 1: understand and run the domain core (docs/build-1.md)
+
+- **What I asked:** How to set up and run Build 1, what the demo and benchmark output mean, and how to explain Array.find versus Map.get.
+- **What came back:** Setup steps, an explanation that the demo shows booking, sold-out, waitlist and cancellation, and that Array.find is O(n) while Map.get is O(1).
+- **What was wrong (or "nothing"):** Nothing was wrong. I checked it by running the benchmark. At 100,000 bookings Array.find took 928 ms and Map.get 0.77 ms. After doubling BOOKINGS to 200,000, Array.find took 1,994 ms and Map.get 0.84 ms. Array.find roughly doubled because it scans the list, and Map.get stayed flat because it looks up by key.
+
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
 
 - **What I asked:**
-  Which tests and files cover the Build 2
+  Which tests and files cover the Build 2 "Done when" list (search, filter, sort, user stories, tests).
 - **What came back:**
   That the "event search" and "mergeSort" test groups cover search, filtering and sorting, and that acceptance criteria are in build-2.md and docs/user-stories.md.
 - **What was wrong (or "nothing"):**
@@ -47,11 +55,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
-
-
 ## Build 8
 
 ### Prompt 1: refunds, expiry and the waitlist, backend only (docs/build-8.md)
+
 - **What I asked:** Read README.md, docs/user-stories.md, docs/build-8.md, src/ and test/, and give me an implementation plan first. Then implement Build 8 in the backend only (no React/UI changes): a refund policy based on time to the event, cancelling and refunding paid bookings with seats released exactly once, unpaid bookings that expire, a waitlist with timed offers, and tests for every rule. Follow real payment flows even though the gateway is fake, keep the code clean with comments only where needed, and do not invent rules the instructions do not give.
 - **What came back:** `src/lib/clock.js`, `src/domain/refundPolicy.js` (100% at 7+ days, 50% at 2+ days, else 0, floored to whole cents), `src/services/seatService.js` and `waitlistService.js`, `src/jobs/maintenance.js` (run on a timer by the server), a refund on the mock gateway, a compare-and-set `transitionBooking` in both repositories, a `waitlist_entries` table, new routes (`GET /api/bookings/:ref/refund`, `POST/GET /api/waitlist`, `POST /api/waitlist/:id/accept`), OpenAPI and docs updates, and tests for each rule that run against both the SQLite and in-memory repositories.
 - **What was wrong (or "nothing"):**
@@ -71,6 +78,7 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ## Build 9
 
 ### Prompt 1: QR tickets, check-in, security and CI, backend (docs/build-9.md)
+
 - **What I asked:** I gave the AI the Build 9 prompt from docs/build-9.md as it is (after README.md, docs/user-stories.md, docs/build-9.md, src/, public/ and test/): the signed ticket token, the QR code on a tickets page, the check-in service, route and page for staff, security headers, rate limiting, the CI workflow, the security checklist and `.env.example`, and tests for forged, duplicate, cancelled, wrong-role and simultaneous scans.
 - **What came back:** `src/lib/ticketToken.js` (HMAC-SHA256 token holding only the booking reference and paid time, compared in constant time), `src/services/checkinService.js` and `staffService.js`, `POST /api/checkin`, `GET /api/bookings/:reference/ticket`, staff assignment per event, `src/http/securityHeaders.js`, `src/lib/rateLimit.js`, `.github/workflows/ci.yml`, `.env.example`, `docs/security-checklist.md`, OpenAPI and docs updates, and tests (forged code, duplicate scan, refunded and cancelled codes, wrong event, wrong role, 20 simultaneous scans).
 - **What was wrong (or "nothing"):** I read the result against the prompt, item by item. Two things do not match it:
@@ -81,6 +89,7 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
   - Staff can only check in people at events an organizer has assigned them to. The docs do not say how staff are assigned, so I used `POST /api/events/:id/staff` by the organizer, by email, for existing staff accounts only.
 
 ### Prompt 2: sample frontend pages to test Builds 8 and 9 by hand
+
 - **What I asked:** Real pages I can click through for the whole flow: register and log in, create and publish an event, book, pay, see the ticket as a QR code, and scan it as staff. Not a list of endpoints. Kept in its own folder (`sample-frontend/`) so it does not clash with the React app (`event-ui/`) that a teammate is changing.
 - **What came back:** `sample-frontend/`, a small server that runs the real backend with its own database and a clock that can be moved forward, plus pages for register, log in, events, booking and paying, ticket QR, organizer tools, waitlist offers and staff scanning (camera, uploaded picture, or pasted token). I ran the whole path in a headless browser: declined card, paid card, QR scan admitted, second scan rejected, a forged token rejected, waitlist offer accepted, unpaid booking expired after moving the clock.
 - **What was wrong (or "nothing"):**
@@ -92,6 +101,7 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Rules I was unsure about:** whether the pages belonged in the React app or in a separate folder. I chose a separate folder so a teammate's changes in `event-ui/` do not conflict; it is not part of the backend.
 
 ### Prompt 3: add paging to every list that can grow
+
 - **What I asked:** Look at each endpoint, and add pagination only where the response grows with the data. Do not add it where it is not needed.
 - **What came back:** Paging (`?limit=` 1 to 100, default 20, and `?offset=`; the answer has `total`, `limit` and `offset`) on `GET /api/my/events`, `GET /api/bookings` and `GET /api/waitlist`, done in the database query with a separate count, in both the SQLite and the memory repository. `GET /api/events` already had it. Not paged on purpose: an event's staff list and a staff member's assigned events (an organizer builds them by hand and they stay small), and single-item calls. OpenAPI, `docs/openapi.json`, `docs/api-examples.md` and 16 new tests (`test/pagination.test.js`) were added; all 388 tests pass.
 - **What was wrong (or "nothing"):**
