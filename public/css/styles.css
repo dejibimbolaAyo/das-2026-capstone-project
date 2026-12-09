@@ -223,6 +223,21 @@ a.card-link { display: flex; flex-direction: column; flex: 1; color: inherit; te
   .header-inner { gap: 16px; padding: 8px 16px; }
 }
 
+/* ---- narrow screens: the header folds into a menu ---- */
+.nav-toggle { display: none; margin-left: auto; width: 44px; height: 44px; min-height: 44px; padding: 0; background: #fff; border: 1px solid var(--border); border-radius: 10px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+.nav-toggle:hover { background: var(--accent-soft); }
+.nav-toggle .bar { display: block; width: 20px; height: 2px; background: var(--ink); border-radius: 2px; }
+@media (max-width: 760px) {
+  .nav-toggle { display: flex; }
+  .header-inner { flex-wrap: wrap; }
+  .site-header nav { display: none; flex: 1 1 100%; flex-direction: column; align-items: stretch; gap: 0; padding: 4px 0 12px; }
+  .site-header.nav-open nav { display: flex; }
+  .site-header nav a { padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .nav-spacer { display: none; }
+  .user-chip { padding: 12px 4px; }
+  .site-header nav button.link { align-self: flex-start; padding: 12px 4px; }
+}
+
 /* ---- organizer: edit panels and the bookings table ---- */
 .disclosure { margin-top: 8px; }
 .disclosure > summary { cursor: pointer; font-weight: 600; color: var(--accent); }

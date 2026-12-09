@@ -64,7 +64,26 @@ export function renderNav() {
   }
 
   const brand = el('a', { class: 'brand', href: '/' }, [logoMark(), el('span', { text: 'Gatepass' })]);
-  header.append(el('div', { class: 'header-inner' }, [brand, nav]));
+  // On narrow screens the links fold into a menu opened by this button (CSS decides when it shows).
+  const toggle = el('button', {
+    type: 'button',
+    class: 'nav-toggle',
+    'aria-controls': 'nav',
+    'aria-expanded': 'false',
+    'aria-label': 'Menu',
+  }, [el('span', { class: 'bar' }), el('span', { class: 'bar' }), el('span', { class: 'bar' })]);
+  const setOpen = (open) => {
+    header.classList.toggle('nav-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+  header.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+  header.append(el('div', { class: 'header-inner' }, [brand, toggle, nav]));
 
   if (!document.querySelector('.site-footer')) {
     document.body.append(
