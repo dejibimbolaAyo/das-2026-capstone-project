@@ -9,6 +9,15 @@ import { requireDate, requireText, requireWholeNumber } from '../domain/validati
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 
+// Reads ?limit and ?offset for any list that can grow. No limit means one default page,
+// and a limit above the maximum is lowered to it.
+export function resolvePage({ limit, offset } = {}) {
+  return {
+    limit: limit === undefined ? DEFAULT_PAGE_SIZE : Math.min(requireWholeNumber(limit, 'limit', 1), MAX_PAGE_SIZE),
+    offset: offset === undefined ? 0 : requireWholeNumber(offset, 'offset', 0),
+  };
+}
+
 export function requireActor(actorId) {
   if (typeof actorId !== 'string' || actorId.trim() === '') {
     throw new DomainError('UNAUTHENTICATED', 'Log in first');
@@ -104,9 +113,15 @@ export function createEventService({ repository }) {
     },
 
     // The organizer's own events, drafts included, for their dashboard.
-    async listOwnEvents(actorId) {
-      const events = await repository.listEventsByOrganizer(requireActor(actorId));
-      return Promise.all(events.map(withTiers));
+    // Newest first, one page at a time: an organizer can own thousands of events.
+    async listOwnEvents(actorId, paging) {
+      const organizerId = requireActor(actorId);
+      const page = resolvePage(paging);
+      const [events, total] = await Promise.all([
+        repository.listEventsByOrganizerPage(organizerId, page),
+        repository.countEventsByOrganizer(organizerId),
+      ]);
+      return { events: await Promise.all(events.map(withTiers)), total, ...page };
     },
 
     async searchPublishedEvents(criteria = {}, sortBy = 'date') {
@@ -121,10 +136,9 @@ export function createEventService({ repository }) {
     // (offset). total is the number of matches before paging, so a screen can say
     // "Showing 20 of 1,342" and know when to stop asking for more.
     async searchPublishedEventsPage(criteria = {}, sortBy = 'date', { limit, offset } = {}) {
-      const pageSize = limit === undefined ? DEFAULT_PAGE_SIZE : Math.min(requireWholeNumber(limit, 'limit', 1), MAX_PAGE_SIZE);
-      const start = offset === undefined ? 0 : requireWholeNumber(offset, 'offset', 0);
+      const page = resolvePage({ limit, offset });
       const all = await this.searchPublishedEvents(criteria, sortBy);
-      return { events: all.slice(start, start + pageSize), total: all.length, limit: pageSize, offset: start };
+      return { events: all.slice(page.offset, page.offset + page.limit), total: all.length, ...page };
     },
   };
 }

@@ -12,6 +12,11 @@ const SCHEMA = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 
 export const MEMORY = ':memory:';
 
+function addColumnIfMissing(db, table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((existing) => existing.name);
+  if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
 export function openDatabase(path = MEMORY) {
   if (path !== MEMORY) mkdirSync(dirname(path), { recursive: true });
 
@@ -25,9 +30,16 @@ export function openDatabase(path = MEMORY) {
     db.exec('PRAGMA busy_timeout = 5000;');
   }
   db.exec(SCHEMA);
-  // A database made before Build 9 has no password_hash column. CREATE TABLE IF
-  // NOT EXISTS does not change an existing table, so add the column here.
-  const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
-  if (!userColumns.includes('password_hash')) db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
+  // CREATE TABLE IF NOT EXISTS does not change an existing table, so a database
+  // made before a column was added gets that column here.
+  addColumnIfMissing(db, 'users', 'password_hash', 'TEXT');
+  addColumnIfMissing(
+    db,
+    'bookings',
+    'refund_cents',
+    "INTEGER CHECK (refund_cents IS NULL OR (typeof(refund_cents) = 'integer' AND refund_cents >= 0))",
+  );
+  addColumnIfMissing(db, 'bookings', 'expired_at', 'TEXT');
+  addColumnIfMissing(db, 'bookings', 'checked_in_at', 'TEXT');
   return db;
 }

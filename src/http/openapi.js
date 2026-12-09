@@ -28,6 +28,9 @@ const errors = {
   unauthenticated: errorResponse('No token, or the token is edited or expired.', ['UNAUTHENTICATED']),
   forbidden: errorResponse('Your role is not allowed to do this, or the thing is not yours.', ['FORBIDDEN']),
   notFound: errorResponse('It does not exist (or is a draft you cannot see).', ['NOT_FOUND']),
+  rateLimited: errorResponse('Too many attempts from this address. The `Retry-After` header says how many seconds to wait.', [
+    'RATE_LIMITED',
+  ]),
 };
 
 export const openApiDocument = {
@@ -52,6 +55,9 @@ export const openApiDocument = {
     { name: 'Accounts', description: 'Sign up, log in and say who you are.' },
     { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
     { name: 'Bookings', description: 'Attendees book, pay and cancel. Only the person who made a booking can see or change it.' },
+    { name: 'Check-in', description: 'Tickets with a signed QR token, and assigned staff scanning them at the door.' },
+    { name: 'Staff', description: 'Organizers assign staff to their events. Staff see the events they are assigned to.' },
+    { name: 'Waitlist', description: 'Attendees join the line for a sold-out tier and accept offers of freed seats.' },
     { name: 'System' },
   ],
   paths: {
@@ -90,6 +96,7 @@ export const openApiDocument = {
         responses: {
           200: { description: 'The user and a signed token.', ...json(ref('AuthResult')) },
           401: errorResponse('Wrong email or password.', ['INVALID_CREDENTIALS']),
+          429: errors.rateLimited,
         },
       },
     },
@@ -106,11 +113,24 @@ export const openApiDocument = {
       get: {
         tags: ['Events'],
         summary: 'My events',
-        description: 'The organizer\'s own events, drafts included.',
+        description: 'The organizer\'s own events, drafts included, newest first, one page at a time.',
         operationId: 'listMyEvents',
         security: asUser,
+        parameters: [
+          { name: 'limit', in: 'query', description: 'How many events to return. At most 100.', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
+          { name: 'offset', in: 'query', description: 'How many to skip, for the next page.', schema: { type: 'integer', minimum: 0, default: 0 } },
+        ],
         responses: {
-          200: { description: 'Your events.', ...json({ type: 'object', properties: { events: { type: 'array', items: ref('EventDetail') } } }) },
+          200: { description: 'One page of your events, newest first.', ...json({
+              type: 'object',
+              properties: {
+                events: { type: 'array', items: ref('EventDetail') },
+                total: { type: 'integer', description: 'All of them, before paging.' },
+                limit: { type: 'integer' },
+                offset: { type: 'integer' },
+              },
+            }) },
+          400: errors.validation,
           401: errors.unauthenticated,
           403: errors.forbidden,
         },
@@ -221,6 +241,54 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/events/{id}/staff': {
+      post: {
+        tags: ['Staff'],
+        summary: 'Assign a staff member to an event',
+        description:
+          'Only the organizer of the event can do this. The email must belong to an account with the `staff` role. Assigning someone twice changes nothing. Staff can check people in only at events they are assigned to.',
+        operationId: 'assignStaff',
+        security: asUser,
+        parameters: [eventIdParam],
+        requestBody: {
+          required: true,
+          ...json({ type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } }),
+        },
+        responses: {
+          201: { description: 'The staff member, now assigned.', ...json(ref('StaffMember')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+        },
+      },
+      get: {
+        tags: ['Staff'],
+        summary: 'Staff assigned to an event',
+        operationId: 'listEventStaff',
+        security: asUser,
+        parameters: [eventIdParam],
+        responses: {
+          200: { description: 'The assigned staff.', ...json({ type: 'object', properties: { staff: { type: 'array', items: ref('StaffMember') } } }) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+        },
+      },
+    },
+    '/api/my/assignments': {
+      get: {
+        tags: ['Staff'],
+        summary: 'Events I can check people in at',
+        operationId: 'listMyAssignments',
+        security: asUser,
+        responses: {
+          200: { description: 'The events the staff member is assigned to.', ...json({ type: 'object', properties: { events: { type: 'array', items: ref('AssignedEvent') } } }) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+    },
     '/api/events/{id}/unpublish': {
       post: {
         tags: ['Events'],
@@ -241,11 +309,24 @@ export const openApiDocument = {
       get: {
         tags: ['Bookings'],
         summary: 'My bookings',
-        description: 'Only the caller\'s own bookings, newest first, with the event and tier name. (S13)',
+        description: 'Only the caller\'s own bookings, newest first, one page at a time, with the event and tier name. (S13)',
         operationId: 'listMyBookings',
         security: asUser,
+        parameters: [
+          { name: 'limit', in: 'query', description: 'How many bookings to return. At most 100.', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
+          { name: 'offset', in: 'query', description: 'How many to skip, for the next page.', schema: { type: 'integer', minimum: 0, default: 0 } },
+        ],
         responses: {
-          200: { description: 'Your bookings.', ...json({ type: 'object', properties: { bookings: { type: 'array', items: ref('BookingWithEvent') } } }) },
+          200: { description: 'One page of your bookings, newest first.', ...json({
+              type: 'object',
+              properties: {
+                bookings: { type: 'array', items: ref('BookingWithEvent') },
+                total: { type: 'integer', description: 'All of them, before paging.' },
+                limit: { type: 'integer' },
+                offset: { type: 'integer' },
+              },
+            }) },
+          400: errors.validation,
           401: errors.unauthenticated,
           403: errors.forbidden,
         },
@@ -292,6 +373,8 @@ export const openApiDocument = {
           '- `tok_declined` is declined: you get `402 PAYMENT_DECLINED`, the booking stays pending, and you can try again.',
           '',
           'Paying a paid or cancelled booking is refused with `INVALID_TRANSITION`, and the card is never charged twice.',
+          '',
+          'An unpaid booking must be paid before its `holdExpiresAt`. After that the seats go back on sale and paying is refused with `BOOKING_EXPIRED`.',
         ].join('\n'),
         operationId: 'pay',
         security: asUser,
@@ -311,24 +394,196 @@ export const openApiDocument = {
           402: errorResponse('The mock card was declined.', ['PAYMENT_DECLINED']),
           403: errors.forbidden,
           404: errors.notFound,
-          409: errorResponse('The booking is already paid or cancelled.', ['INVALID_TRANSITION']),
+          409: errorResponse('The booking is already paid or cancelled, or its time to pay ran out.', [
+            'INVALID_TRANSITION',
+            'BOOKING_EXPIRED',
+          ]),
+        },
+      },
+    },
+    '/api/bookings/{reference}/refund': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'Preview the refund for cancelling',
+        description: [
+          'What cancelling the booking would refund right now, so it can be shown before the attendee confirms. It changes nothing.',
+          '',
+          'The refund depends on how long is left before the event starts: **7 days or more** refunds 100%, **2 days or more** refunds 50%, and **less than 2 days** refunds nothing. An unpaid booking has nothing to refund.',
+        ].join('\n'),
+        operationId: 'previewRefund',
+        security: asUser,
+        parameters: [referenceParam],
+        responses: {
+          200: { description: 'The refund cancelling would give.', ...json(ref('RefundPreview')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The booking is already cancelled or refunded, or the event has started.', [
+            'INVALID_TRANSITION',
+            'EVENT_STARTED',
+          ]),
+        },
+      },
+    },
+    '/api/bookings/{reference}/ticket': {
+      get: {
+        tags: ['Check-in'],
+        summary: 'Get the ticket for a paid booking',
+        description: [
+          'Returns the signed token to show as a **QR code**. It contains only the booking reference and the time the booking was paid: no name and no email. It is the same every time for a booking.',
+          '',
+          'Only the attendee who made the booking can get it, and only while the booking is `paid` (or already checked in).',
+        ].join('\n'),
+        operationId: 'getTicket',
+        security: asUser,
+        parameters: [referenceParam],
+        responses: {
+          200: { description: 'The ticket token.', ...json(ref('Ticket')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The booking is not paid, or was cancelled.', ['INVALID_STATE']),
+        },
+      },
+    },
+    '/api/checkin': {
+      post: {
+        tags: ['Check-in'],
+        summary: 'Check a ticket in at the door',
+        description: [
+          'Staff send the scanned token and the event they are working at. Only staff **assigned to that event** can do this. (S14, S15)',
+          '',
+          '- A code that was edited or made up is `INVALID_TICKET`.',
+          '- A code for a different event is `WRONG_EVENT`.',
+          '- A cancelled or refunded booking is `TICKET_CANCELLED`.',
+          '- A code that was already used is `ALREADY_CHECKED_IN`, and the message says when it was first used.',
+          '- If two staff scan the same code at the same moment, exactly one is admitted.',
+        ].join('\n'),
+        operationId: 'checkIn',
+        security: asUser,
+        requestBody: {
+          required: true,
+          ...json({
+            type: 'object',
+            required: ['token', 'eventId'],
+            properties: { token: { type: 'string' }, eventId: { type: 'string' } },
+          }),
+        },
+        responses: {
+          200: { description: 'The attendee is admitted.', ...json(ref('CheckIn')) },
+          400: errorResponse('The input is missing, or the ticket is not genuine.', ['VALIDATION', 'INVALID_TICKET']),
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          409: errorResponse('The ticket cannot be used here or any more.', [
+            'WRONG_EVENT',
+            'TICKET_CANCELLED',
+            'ALREADY_CHECKED_IN',
+            'INVALID_STATE',
+          ]),
+          429: errors.rateLimited,
         },
       },
     },
     '/api/bookings/{reference}/cancel': {
       post: {
         tags: ['Bookings'],
-        summary: 'Cancel an unpaid booking',
-        description: 'Cancels a `pending` booking and gives its seats back. Paid bookings need a refund, which arrives in Build 8.',
+        summary: 'Cancel a booking',
+        description: [
+          'Cancels the booking and gives its seats back, exactly once, even if the request is sent twice.',
+          '',
+          '- An **unpaid** booking is `cancelled` and nothing is refunded.',
+          '- A **paid** booking is refunded by the policy (see the refund preview). It becomes `refunded` when money goes back, or `cancelled` when the refund is 0.',
+          '',
+          'Cancelling a paid booking after the event has started is refused with `EVENT_STARTED`. When seats are freed, the first person on the waitlist is offered them.',
+        ].join('\n'),
         operationId: 'cancel',
         security: asUser,
         parameters: [referenceParam],
         responses: {
-          200: { description: 'The booking, now cancelled.', ...json(ref('Booking')) },
+          200: { description: 'The booking, now `cancelled` or `refunded`.', ...json(ref('Booking')) },
           401: errors.unauthenticated,
           403: errors.forbidden,
           404: errors.notFound,
-          409: errorResponse('The booking is paid or already cancelled.', ['INVALID_STATE', 'INVALID_TRANSITION']),
+          409: errorResponse('The booking is already cancelled or refunded, or the event has started.', [
+            'INVALID_TRANSITION',
+            'EVENT_STARTED',
+          ]),
+        },
+      },
+    },
+    '/api/waitlist': {
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Join the waitlist for a sold-out tier',
+        description:
+          'Adds the caller at the end of the line. Only possible while the tier has fewer seats left than `quantity`. (S11)',
+        operationId: 'joinWaitlist',
+        security: asUser,
+        requestBody: {
+          required: true,
+          ...json({
+            type: 'object',
+            required: ['tierId', 'quantity'],
+            properties: { tierId: { type: 'string' }, quantity: { type: 'integer', minimum: 1, maximum: 10 } },
+          }),
+        },
+        responses: {
+          201: { description: 'Your place in line.', ...json(ref('WaitlistEntry')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The tier still has seats, or you are already in line for it.', [
+            'NOT_SOLD_OUT',
+            'ALREADY_ON_WAITLIST',
+            'INVALID_STATE',
+          ]),
+        },
+      },
+      get: {
+        tags: ['Waitlist'],
+        summary: 'My waitlist entries',
+        description: 'The caller\'s own entries, newest first, one page at a time. An entry with status `offered` has seats held until `offerExpiresAt`.',
+        operationId: 'listMyWaitlist',
+        security: asUser,
+        parameters: [
+          { name: 'limit', in: 'query', description: 'How many entries to return. At most 100.', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
+          { name: 'offset', in: 'query', description: 'How many to skip, for the next page.', schema: { type: 'integer', minimum: 0, default: 0 } },
+        ],
+        responses: {
+          200: { description: 'One page of your entries, newest first.', ...json({
+              type: 'object',
+              properties: {
+                entries: { type: 'array', items: ref('WaitlistEntry') },
+                total: { type: 'integer', description: 'All of them, before paging.' },
+                limit: { type: 'integer' },
+                offset: { type: 'integer' },
+              },
+            }) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+    },
+    '/api/waitlist/{id}/accept': {
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Accept an offer of freed seats',
+        description: [
+          'Turns an open offer into an ordinary **unpaid booking** for the seats being held. Nobody is charged: pay for the booking with `POST /api/bookings/{reference}/pay` before its `holdExpiresAt`. (S12)',
+          '',
+          'Offers go in order. If an offer is not accepted before `offerExpiresAt`, it passes to the next person in line and accepting is refused with `OFFER_EXPIRED`.',
+        ].join('\n'),
+        operationId: 'acceptOffer',
+        security: asUser,
+        parameters: [{ name: 'id', in: 'path', required: true, description: 'Waitlist entry id', schema: { type: 'string' } }],
+        responses: {
+          201: { description: 'The new unpaid booking.', ...json(ref('Booking')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The offer ran out, or there is no open offer.', ['OFFER_EXPIRED', 'INVALID_STATE']),
         },
       },
     },
@@ -475,6 +730,61 @@ export const openApiDocument = {
           createdAt: { type: 'string', format: 'date-time' },
           paidAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time' },
+          holdExpiresAt: { type: 'string', format: 'date-time', description: 'Pending bookings only: pay before this time or the booking expires.' },
+          expiredAt: { type: 'string', format: 'date-time', description: 'Set when the booking was cancelled because its time to pay ran out.' },
+          refundCents: { type: 'integer', description: 'Set when a paid booking was cancelled: the amount returned to the card.' },
+          checkedInAt: { type: 'string', format: 'date-time', description: 'Set when staff scanned the ticket at the door.' },
+        },
+      },
+      Ticket: {
+        type: 'object',
+        properties: {
+          reference: { type: 'string', example: 'A4WMMBBT' },
+          token: { type: 'string', description: 'Encode this as the QR code.', example: 'v1.A4WMMBBT.1780315200.mT3u...' },
+        },
+      },
+      CheckIn: {
+        type: 'object',
+        properties: {
+          reference: { type: 'string' },
+          quantity: { type: 'integer', description: 'How many people this ticket admits.' },
+          tierName: { type: 'string' },
+          checkedInAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      StaffMember: {
+        type: 'object',
+        properties: { id: { type: 'string' }, name: { type: 'string' }, email: { type: 'string', format: 'email' } },
+      },
+      AssignedEvent: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          city: { type: 'string' },
+          venue: { type: 'string' },
+          startsAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      RefundPreview: {
+        type: 'object',
+        properties: {
+          percent: { type: 'integer', enum: [0, 50, 100] },
+          refundCents: { type: 'integer', description: 'Whole cents, rounded down.' },
+        },
+      },
+      WaitlistEntry: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          tierId: { type: 'string' },
+          quantity: { type: 'integer' },
+          status: { type: 'string', enum: ['waiting', 'offered', 'accepted', 'expired'] },
+          createdAt: { type: 'string', format: 'date-time' },
+          offeredAt: { type: 'string', format: 'date-time' },
+          offerExpiresAt: { type: 'string', format: 'date-time', description: 'Offered entries only: accept before this time.' },
+          tierName: { type: 'string', description: 'Only in the list of your entries.' },
+          event: { type: 'object', description: 'Only in the list of your entries.', properties: { title: { type: 'string' }, city: { type: 'string' }, venue: { type: 'string' }, startsAt: { type: 'string', format: 'date-time' } } },
         },
       },
     },
