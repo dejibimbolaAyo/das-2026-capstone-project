@@ -26,9 +26,9 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 
 ### Prompt 1: Build 3 prompt (docs/build-3.md)
 
-- **What I asked:** Add the architecture diagrams, booking state machine, Node HTTP router/server, configuration, startup script, and tests.
-- **What came back:** A layered architecture document, explicit booking transitions, static-file HTTP server, `/health` route, startup configuration, and `node:test` coverage.
-- **What was wrong (or "nothing"):** The first server draft relied on an implicit response/request property for HEAD handling and had redundant error-status logic; both were simplified. Added a regression test proving static requests cannot escape `public/`.
+- **What I asked:**How to run and verify Build 3: the /health route, the static server, and the booking state machine.
+- **What came back:** Steps to start the server and call /health, which tests cover the state machine, router and static files, and which files to read..
+- **What was wrong (or "nothing"):** Nothing was wrong. I ran npm start and got a JSON reply from /health, and npm test passed. [Add what you learned, e.g. which transitions the state machine allows or why the server refuses files outside public/.]
 
 ## Build 4
 
