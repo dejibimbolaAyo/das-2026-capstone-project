@@ -39,13 +39,15 @@ Vite forwards `/api` to the Node server (see `vite.config.js`), so the browser o
 The app now has login and signup. Start the API with a secret so logins survive restarts:
 
 ```
-AUTH_SECRET=some-long-random-text npm start      # in the repo root
+AUTH_SECRET=some-long-random-text TICKET_SECRET=a-different-long-random-text npm start   # in the repo root
 npm run dev                                       # in event-ui
 ```
 
 - Attendees: browse, book, pay, and see **My tickets**.
 - Organizers: **My events** (create, add tiers, publish).
-- Staff: a placeholder page until Build 11 (QR check-in).
+- Attendees also get a **QR code** on each paid ticket (My tickets, then Show QR code).
+- Organizers can **assign door staff** to an event by email.
+- Staff: **Check-in** lists the events they are assigned to and admits a ticket from its pasted code.
 
 The server enforces every role. Hiding a link in the UI is only courtesy.
 Seeded events belong to a demo organizer with no password, so sign up as an organizer and create your own.

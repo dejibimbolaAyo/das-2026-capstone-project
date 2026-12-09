@@ -11,7 +11,20 @@ import { createBookingService } from './services/bookingService.js';
 import { createSeatService } from './services/seatService.js';
 import { createWaitlistService } from './services/waitlistService.js';
 import { createEventService } from './services/eventService.js';
-import { AUTH_SECRET, BOOKING_HOLD_MINUTES, DATABASE_PATH, MAINTENANCE_INTERVAL_MS, OFFER_MINUTES, PORT } from './config.js';
+import {
+  AUTH_SECRET,
+  BOOKING_HOLD_MINUTES,
+  CHECKIN_RATE_LIMIT,
+  DATABASE_PATH,
+  LOGIN_RATE_LIMIT,
+  MAINTENANCE_INTERVAL_MS,
+  OFFER_MINUTES,
+  PORT,
+  RATE_LIMIT_WINDOW_MS,
+  TICKET_SECRET,
+} from './config.js';
+import { createCheckinService } from './services/checkinService.js';
+import { createRateLimiter } from './lib/rateLimit.js';
 import { createAuthService } from './services/authService.js';
 
 // The one place where the layers are wired together. Tests call this too, and
@@ -22,6 +35,12 @@ export function createTicketingServer({
   paymentGateway = createMockPaymentGateway(),
   // The secret that signs login tokens. Tests pass their own.
   authSecret = AUTH_SECRET ?? randomBytes(32).toString('hex'),
+  // Build 11: the secret that signs ticket QR codes. No fixed default value.
+  ticketSecret = TICKET_SECRET ?? randomBytes(32).toString('hex'),
+  // Build 11: attempts per IP per window. Tests pass small numbers.
+  loginLimit = LOGIN_RATE_LIMIT,
+  checkinLimit = CHECKIN_RATE_LIMIT,
+  rateLimitWindowMs = RATE_LIMIT_WINDOW_MS,
   // Build 10: what time is it? Tests pass a fake clock they can move.
   now = systemClock,
   holdMinutes = BOOKING_HOLD_MINUTES,
@@ -32,7 +51,20 @@ export function createTicketingServer({
   const bookingService = createBookingService({ repository, paymentGateway, seatService, holdMinutes, now });
   const waitlistService = createWaitlistService({ repository, seatService, bookingService, now });
   const authService = createAuthService({ repository, authSecret });
-  const router = registerApiRoutes(new Router(), { eventService, bookingService, waitlistService, authService, authSecret });
+  if (ticketSecret === authSecret) {
+    throw new Error('TICKET_SECRET must be different from AUTH_SECRET');
+  }
+  const checkinService = createCheckinService({ repository, ticketSecret, now });
+  const router = registerApiRoutes(new Router(), {
+    eventService,
+    bookingService,
+    waitlistService,
+    authService,
+    checkinService,
+    authSecret,
+    limitLogins: createRateLimiter({ max: loginLimit, windowMs: rateLimitWindowMs }),
+    limitCheckins: createRateLimiter({ max: checkinLimit, windowMs: rateLimitWindowMs }),
+  });
   const server = createAppServer({ router });
   // Tests use this to run the housekeeping job on demand.
   server.runMaintenance = () => runMaintenance({ repository, bookingService, seatService, now });
@@ -56,6 +88,7 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
     console.log(`Event ticketing server listening on port ${port}`);
     console.log(`Data is stored in ${databasePath}`);
     if (!AUTH_SECRET) console.log('AUTH_SECRET is not set: logins end when the server restarts.');
+    if (!TICKET_SECRET) console.log('TICKET_SECRET is not set: ticket QR codes stop working when the server restarts.');
   });
 
   const shutDown = () => server.close(() => process.exit(0));

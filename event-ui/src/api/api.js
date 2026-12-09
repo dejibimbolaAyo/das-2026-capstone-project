@@ -126,7 +126,30 @@ export async function acceptOffer(entryId) {
   return withHold(await request(`/api/waitlist/${encodeURIComponent(entryId)}/accept`, { method: 'POST' }));
 }
 
+// ---- tickets and the door (Build 11) ----
+
+// GET .../ticket -> { reference, code }. The code is the text to draw as a QR code.
+export function getTicket(reference) {
+  return request(`/api/bookings/${encodeURIComponent(reference)}/ticket`);
+}
+
+// GET /api/my/staff-events -> { events }: the events this staff account may scan
+export function listStaffEvents() {
+  return request('/api/my/staff-events');
+}
+
+// POST /api/checkin -> { reference, quantity, tierName, checkedInAt }, or an error
+// whose code says why: INVALID_TICKET, WRONG_EVENT, ALREADY_USED, TICKET_VOID.
+export function checkin(eventId, code) {
+  return request('/api/checkin', { method: 'POST', body: { eventId, code } });
+}
+
 // ---- organizer ----
+
+// POST /api/events/:id/staff: let a staff account (by email) scan this event
+export function assignStaff(eventId, email) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/staff`, { method: 'POST', body: { email } });
+}
 
 // GET /api/my/events -> { events: [...] }, drafts included
 export function listMyEvents() {

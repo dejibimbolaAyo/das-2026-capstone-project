@@ -81,3 +81,20 @@ The branch is named `build-10`, but the content is course Build 8: refunds, wait
 - **What came back:** `src/domain/refundPolicy.js`, `src/lib/clock.js`, `seatService.js`, `waitlistService.js`, `src/jobs/maintenance.js`, compare-and-set status changes in `bookingService.js`, new repository methods, UI dialogs for cancel, waitlist join and offers, and new tests (268 in total).
 - **What was wrong (or "nothing"):** TODO(me): what I found on review. Check that two cancel requests at the same moment release seats only once. This was the known gap left from Build 5.
 - **Rules I was unsure about:** TODO(me): refund boundaries (exactly 7 days, exactly 2 days) and the offer time limit.
+
+## Build 9, course numbering (on branch `build-11`): QR check-in, CI, security
+
+The branch is named `build-11` and also carries the unmerged `build-10` work (refunds and waitlist), which this build starts from.
+
+### Prompt 1: QR check-in, CI and security (docs/build-9.md)
+- **What I asked:** The Build 9 prompt: a signed ticket code with HMAC-SHA256 and a separate secret, a QR on the ticket page, a staff-only check-in with one atomic UPDATE, security headers, rate limiting, a GitHub Actions workflow, a security checklist, `.env.example`, and tests for a forged code, a duplicate, a cancelled booking, a wrong role and two simultaneous scans.
+- **What came back:** `src/lib/ticketToken.js`, `src/lib/rateLimit.js`, `src/http/securityHeaders.js`, `src/services/checkinService.js`, `checkInBooking` in both repositories, routes for the ticket, staff assignment, staff events and `/api/checkin`, `.github/workflows/ci.yml`, `.env.example`, `docs/security-checklist.md`, a QR encoder and React screens, and `test/checkin.test.js` and `test/qr.test.js` (318 tests in total).
+- **What was wrong (or "nothing"):**
+  - The prompt says to use a vendored `public/js/qr.js`, but no such file exists in the repo and the project has no outside packages. A QR encoder had to be written (`event-ui/src/lib/qr.js`). I checked it with OpenCV's QR decoder on 29 strings from 1 to 213 bytes (versions 1 to 10) and on 960 renderings of ticket codes with every mask. No text failed on all masks, and 29 of 30 single misses decoded after changing the image scale or margin, so the misses come from the detector, not the encoder. One miss (a version 10 code of 213 bytes) was seen once and not seen again in a second run. I did not try a phone camera.
+  - The spec asks for a Content-Security-Policy with no inline scripts, but `public/docs.html` had an inline script and a CDN script. I moved the script to `public/js/docs.js` and gave only the docs page a looser policy. The existing test that looked for the inline text had to change. I could not test the Scalar viewer under the new policy in a browser.
+  - The spec says check-in is "for staff only", while the course README says staff scan "events they are assigned to". There was no assignment in the schema, so I added an `event_staff` table, an organizer endpoint to assign staff by email, and a staff-events list. That goes beyond the prompt.
+  - I checked the simultaneous-scan test by removing the `AND status = 'paid'` guard: it failed in both repositories, and passed again with the guard back.
+  - Rate-limit counters are in memory and the server does not read `X-Forwarded-For`; both are written in the security checklist as known limits.
+  - TODO(me): what I found when I read this code and ran the demo path in the browser (My tickets, Show QR code, then staff Check-in).
+- **Rules I was unsure about:** whether a random ticket secret per start is acceptable when `TICKET_SECRET` is unset (the prompt says "no default value"); I chose a random one with a console warning, so QR codes stop working after a restart. Camera scanning is not built: staff paste the code text.
+

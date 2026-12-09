@@ -34,9 +34,9 @@ export const openApiDocument = {
   openapi: '3.1.0',
   info: {
     title: 'Event Ticketing API',
-    version: '0.9.0',
+    version: '1.0.0',
     description: [
-      'The Build 4 API: create events and ticket tiers, publish them, search, book, pay with a mock card and cancel.',
+      'The Build 4 API (extended in every Build since): create events and ticket tiers, publish them, search, book, pay with a mock card and cancel.',
       '',
       'Since Build 5, data is stored in **SQLite** (`data/ticketing.db`) and survives a restart. When many people book the last seats at the same moment, exactly enough of them succeed and the rest get `SOLD_OUT`.',
       '',
@@ -355,6 +355,82 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/bookings/{reference}/ticket': {
+      get: {
+        tags: ['Check-in'],
+        summary: 'The signed code for my ticket QR',
+        description: 'Returns the text to draw as a QR code. Only the person who made a `paid` (or already checked-in) booking can ask for it. (S14)',
+        operationId: 'getTicket',
+        security: asUser,
+        parameters: [referenceParam],
+        responses: {
+          200: { description: 'The signed ticket code.', ...json(ref('Ticket')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The booking is not paid, so it has no ticket.', ['INVALID_STATE']),
+        },
+      },
+    },
+    '/api/events/{id}/staff': {
+      post: {
+        tags: ['Check-in'],
+        summary: 'Let a staff account scan tickets for my event',
+        description: 'Organizer only, and only for their own event. Staff can scan only the events they are assigned to.',
+        operationId: 'assignStaff',
+        security: asUser,
+        parameters: [eventIdParam],
+        requestBody: { required: true, ...json({ type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } }) },
+        responses: {
+          201: { description: 'The staff account is assigned.', ...json({ type: 'object', properties: { eventId: { type: 'string' }, staffId: { type: 'string' } } }) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+        },
+      },
+    },
+    '/api/my/staff-events': {
+      get: {
+        tags: ['Check-in'],
+        summary: 'The events I may scan',
+        description: 'Staff only. The events an organizer assigned to this account, soonest first.',
+        operationId: 'myStaffEvents',
+        security: asUser,
+        responses: {
+          200: { description: 'The assigned events.', ...json({ type: 'object', properties: { events: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, city: { type: 'string' }, venue: { type: 'string' }, startsAt: { type: 'string', format: 'date-time' } } } } } }) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+    },
+    '/api/checkin': {
+      post: {
+        tags: ['Check-in'],
+        summary: 'Scan a ticket at the door',
+        description: 'Staff only, for an event they are assigned to. Admits a paid booking once. Limited per IP address. (S14, S15)',
+        operationId: 'checkin',
+        security: asUser,
+        requestBody: {
+          required: true,
+          ...json({
+            type: 'object',
+            required: ['eventId', 'code'],
+            properties: { eventId: { type: 'string' }, code: { type: 'string', description: 'The text of the QR code.' } },
+          }),
+        },
+        responses: {
+          200: { description: 'Admitted. The time is recorded.', ...json(ref('CheckinResult')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('For another event, already scanned (the message says when), or the booking was cancelled or refunded.', ['WRONG_EVENT', 'ALREADY_USED', 'TICKET_VOID']),
+          422: errorResponse('The code was edited or made up.', ['INVALID_TICKET']),
+          429: errorResponse('Too many attempts from this IP address.', ['RATE_LIMITED']),
+        },
+      },
+    },
     '/api/tiers/{tierId}/waitlist': {
       post: {
         tags: ['Waitlist'],
@@ -549,6 +625,23 @@ export const openApiDocument = {
           paidAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time' },
           refundCents: { type: 'integer', description: 'Money given back when a paid booking was cancelled.' },
+          checkedInAt: { type: 'string', format: 'date-time', description: 'When staff admitted this booking at the door.' },
+        },
+      },
+      Ticket: {
+        type: 'object',
+        properties: {
+          reference: { type: 'string', example: 'A4WMMBBT' },
+          code: { type: 'string', description: 'Signed text to show as a QR code. It holds only the booking reference and the time it was made.' },
+        },
+      },
+      CheckinResult: {
+        type: 'object',
+        properties: {
+          reference: { type: 'string' },
+          quantity: { type: 'integer', description: 'How many people this ticket admits.' },
+          tierName: { type: 'string' },
+          checkedInAt: { type: 'string', format: 'date-time' },
         },
       },
       RefundPreview: {

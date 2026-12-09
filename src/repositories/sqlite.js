@@ -59,6 +59,7 @@ const toBooking = (row) =>
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
     refundCents: row.refund_cents,
+    checkedInAt: row.checked_in_at,
   });
 
 const toEntry = (row) =>
@@ -131,6 +132,17 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       `UPDATE bookings SET status = ?, cancelled_at = ?, refund_cents = ?
        WHERE reference = ? AND status = ?`,
     ),
+    // Check-in. Like transitionBooking, the row changes only if it is STILL paid,
+    // so of two staff scanning the same code at once, exactly one gets changes === 1.
+    checkInBooking: db.prepare(
+      "UPDATE bookings SET status = 'checked_in', checked_in_at = ? WHERE reference = ? AND status = 'paid'",
+    ),
+    assignStaff: db.prepare('INSERT OR IGNORE INTO event_staff (event_id, user_id) VALUES (?, ?)'),
+    listEventsForStaff: db.prepare(
+      `SELECT events.* FROM events JOIN event_staff ON event_staff.event_id = events.id
+       WHERE event_staff.user_id = ? ORDER BY events.starts_at, events.rowid`,
+    ),
+    findStaffAssignment: db.prepare('SELECT 1 AS found FROM event_staff WHERE event_id = ? AND user_id = ?'),
     listPendingBookingsBefore: db.prepare(
       "SELECT * FROM bookings WHERE status = 'pending' AND created_at <= ? ORDER BY created_at, rowid",
     ),
@@ -263,6 +275,19 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     // true if THIS call moved the booking from `from` to `status`.
     async transitionBooking(reference, from, { status, cancelledAt = null, refundCents = null }) {
       return sql.transitionBooking.run(status, cancelledAt, refundCents, reference, from).changes === 1;
+    },
+    // true if THIS call admitted the booking (it was paid and not yet checked in).
+    async checkInBooking(reference, checkedInAt) {
+      return sql.checkInBooking.run(checkedInAt, reference).changes === 1;
+    },
+    async assignStaff(eventId, userId) {
+      sql.assignStaff.run(eventId, userId);
+    },
+    async listEventsForStaff(userId) {
+      return sql.listEventsForStaff.all(userId).map(toEvent);
+    },
+    async isStaffAssigned(eventId, userId) {
+      return sql.findStaffAssignment.get(eventId, userId) !== undefined;
     },
     async listPendingBookingsBefore(isoTime) {
       return sql.listPendingBookingsBefore.all(isoTime).map(toBooking);

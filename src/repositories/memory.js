@@ -10,6 +10,7 @@ const copy = (record) => (record === undefined ? undefined : structuredClone(rec
 
 export function createMemoryRepository() {
   const users = new Map(); // userId -> user
+  const staffAssignments = new Set(); // 'eventId|userId'
   const events = new Map(); // eventId -> event
   const tiers = new Map(); // tierId -> tier
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
@@ -105,6 +106,26 @@ export function createMemoryRepository() {
       if (refundCents === undefined || refundCents === null) delete booking.refundCents;
       else booking.refundCents = refundCents;
       return true;
+    },
+    // Same contract as sqlite.js: true only for the call that really admitted it.
+    async checkInBooking(reference, checkedInAt) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.status !== 'paid') return false;
+      booking.status = 'checked_in';
+      booking.checkedInAt = checkedInAt;
+      return true;
+    },
+    async assignStaff(eventId, userId) {
+      staffAssignments.add(`${eventId}|${userId}`);
+    },
+    async listEventsForStaff(userId) {
+      return [...events.values()]
+        .filter((event) => staffAssignments.has(`${event.id}|${userId}`))
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+        .map(copy);
+    },
+    async isStaffAssigned(eventId, userId) {
+      return staffAssignments.has(`${eventId}|${userId}`);
     },
     async listPendingBookingsBefore(isoTime) {
       return [...bookings.values()]

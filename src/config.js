@@ -22,3 +22,13 @@ export const AUTH_SECRET = process.env.AUTH_SECRET || undefined;
 export const BOOKING_HOLD_MINUTES = Number(process.env.BOOKING_HOLD_MINUTES || 10);
 export const OFFER_MINUTES = Number(process.env.OFFER_MINUTES || 15);
 export const MAINTENANCE_INTERVAL_MS = Number(process.env.MAINTENANCE_INTERVAL_MS || 30_000);
+
+// Build 11: the secret that signs the codes in ticket QRs. It must be different
+// from AUTH_SECRET and must never be committed (see .env.example). Without it the
+// server makes a random one per start, so QR codes stop working after a restart.
+export const TICKET_SECRET = process.env.TICKET_SECRET || undefined;
+
+// Build 11: attempts allowed per IP address in each window (default one minute).
+export const RATE_LIMIT_WINDOW_MS = Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000);
+export const LOGIN_RATE_LIMIT = Number(process.env.LOGIN_RATE_LIMIT || 30);
+export const CHECKIN_RATE_LIMIT = Number(process.env.CHECKIN_RATE_LIMIT || 120);

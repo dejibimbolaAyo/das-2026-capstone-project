@@ -54,7 +54,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   paid_at       TEXT,
   cancelled_at  TEXT,
   -- Build 10: the money given back when a paid booking was cancelled.
-  refund_cents  INTEGER
+  refund_cents  INTEGER,
+  -- Build 11: when staff admitted this booking at the door (status checked_in).
+  checked_in_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS ticket_tiers_event_id ON ticket_tiers (event_id);
@@ -82,3 +84,11 @@ CREATE TABLE IF NOT EXISTS waitlist_entries (
 CREATE UNIQUE INDEX IF NOT EXISTS waitlist_one_active_per_person
   ON waitlist_entries (tier_id, user_id) WHERE status IN ('waiting', 'offered');
 CREATE INDEX IF NOT EXISTS waitlist_tier_id ON waitlist_entries (tier_id);
+
+-- Build 11: which staff accounts may scan tickets for which event. The
+-- organizer of an event assigns them; a staff account sees no other event.
+CREATE TABLE IF NOT EXISTS event_staff (
+  event_id  TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+  user_id   TEXT NOT NULL REFERENCES users (id),
+  PRIMARY KEY (event_id, user_id)
+);

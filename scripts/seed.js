@@ -84,6 +84,13 @@ try {
     console.log(`Seeded ${EVENTS.length} published events into ${DATABASE_PATH}`);
   }
 
+  // Build 11: the demo staff account may scan the hand-made demo events (not the
+  // generated ones below). Assigning twice changes nothing.
+  for (const event of await repository.listEventsByOrganizer(ORGANIZER)) {
+    await repository.assignStaff(event.id, ids.staff);
+  }
+  console.log('Assigned staff@demo.test to the demo events.');
+
   // Generated events for testing search speed and paging.
   const have = countBulkEvents(db);
   if (have >= BULK) {

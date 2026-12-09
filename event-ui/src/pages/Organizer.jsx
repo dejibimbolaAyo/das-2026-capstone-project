@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material';
-import { addTier, createEvent, listMyEvents, publishEvent, unpublishEvent } from '../api/api.js';
+import { addTier, assignStaff, createEvent, listMyEvents, publishEvent, unpublishEvent } from '../api/api.js';
 import { formatDate, formatMoney, parseMoneyToCents } from '../lib/format.js';
 
 function NewEventForm({ onCreated }) {
@@ -102,6 +102,42 @@ function TierForm({ eventId, onAdded }) {
   );
 }
 
+function StaffForm({ eventId }) {
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState(null); // { ok, text }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setMessage(null);
+    try {
+      await assignStaff(eventId, email);
+      setMessage({ ok: true, text: `${email} can now scan tickets for this event.` });
+      setEmail('');
+    } catch (err) {
+      setMessage({ ok: false, text: err.message });
+    }
+  }
+
+  return (
+    <Stack component="form" onSubmit={handleSubmit} spacing={1.5}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+        <TextField
+          size="small"
+          type="email"
+          label="Door staff email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <Button type="submit" variant="outlined">
+          Assign staff
+        </Button>
+      </Stack>
+      {message && <Alert severity={message.ok ? 'success' : 'error'}>{message.text}</Alert>}
+    </Stack>
+  );
+}
+
 function EventRow({ event, onChanged }) {
   const [error, setError] = useState('');
   const published = event.status === 'published';
@@ -146,6 +182,7 @@ function EventRow({ event, onChanged }) {
         )}
 
         <TierForm eventId={event.id} onAdded={onChanged} />
+        <StaffForm eventId={event.id} />
         {error && <Alert severity="error">{error}</Alert>}
         <Button onClick={toggle} variant={published ? 'outlined' : 'contained'} sx={{ alignSelf: 'flex-start' }}>
           {published ? 'Unpublish' : 'Publish'}

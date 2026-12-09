@@ -41,6 +41,10 @@ describe('OpenAPI document', () => {
       'POST /api/tiers/{tierId}/waitlist',
       'GET /api/my/waitlist',
       'POST /api/waitlist/{id}/accept',
+      'GET /api/bookings/{reference}/ticket',
+      'POST /api/events/{id}/staff',
+      'POST /api/checkin',
+      'GET /api/my/staff-events',
     ];
     assert.deepEqual(operations.map(({ method, path }) => `${method} ${path}`).sort(), expected.sort());
   });

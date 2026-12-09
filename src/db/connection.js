@@ -32,5 +32,7 @@ export function openDatabase(path = MEMORY) {
   // Build 10 adds refund_cents to bookings. The same fix for an older database.
   const bookingColumns = db.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name);
   if (!bookingColumns.includes('refund_cents')) db.exec('ALTER TABLE bookings ADD COLUMN refund_cents INTEGER');
+  // Build 11 adds checked_in_at to bookings. The same fix for an older database.
+  if (!bookingColumns.includes('checked_in_at')) db.exec('ALTER TABLE bookings ADD COLUMN checked_in_at TEXT');
   return db;
 }
