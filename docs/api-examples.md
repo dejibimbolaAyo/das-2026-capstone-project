@@ -1,21 +1,29 @@
 # API examples (Build 4)
 
-Every call the API supports, with `curl`, in the order you would use them:
-create, publish, book, pay. Start the server first:
+This walkthrough uses Windows PowerShell and `curl.exe`. Start the server from this project directory:
 
-```bash
-npm start          # listens on http://localhost:3000
+```powershell
+npm.cmd start
 ```
 
-The full reference, where you can also try each call, is at http://localhost:3000/docs.
+Leave that terminal open. Run the following commands in a second PowerShell terminal. The interactive reference is at http://localhost:3000/docs.
 
-Since Build 5 the data is stored in SQLite (`data/ticketing.db`), so it survives
-a restart. Run `npm run seed` once for a few sample events, or delete the
-`data/` folder to start empty. Ids and booking references are new for every
-event and booking: copy them from each response into the variables below.
+The app stores data in SQLite (`data/ticketing.db`). Run `npm.cmd run seed` once for sample events, or delete `data/` to start empty.
 
-Until Build 7 adds login, the caller says who they are with the `x-user-id`
-header. Calls that change data need it.
+For a stable walkthrough, set an authentication secret before starting the server:
+
+```powershell
+$env:AUTH_SECRET="your-long-random-demo-secret-at-least-16-chars"
+npm.cmd start
+```
+
+## First command after starting the server
+
+```powershell
+curl.exe -sS http://localhost:3000/health
+```
+
+It returns `{"status":"ok"}`.
 
 ## Errors
 
@@ -28,134 +36,191 @@ Every error has the same shape:
 | Code | Status | When |
 |---|---|---|
 | `VALIDATION`, `INVALID_JSON` | 400 | The input is missing or wrong |
-| `UNAUTHENTICATED` | 401 | No `x-user-id` header |
+| `UNAUTHENTICATED` | 401 | No valid Bearer tokentoken |
 | `PAYMENT_DECLINED` | 402 | The mock card was declined. The booking stays pending |
 | `FORBIDDEN` | 403 | Not your event or not your booking |
 | `NOT_FOUND` | 404 | No such event, tier, booking or route |
 | `SOLD_OUT`, `INVALID_STATE`, `INVALID_TRANSITION` | 409 | The request clashes with the current state |
 
-## 1. Create an event (organizer)
+## 1. Sign up demo accounts
 
-```bash
-curl -s -X POST http://localhost:3000/api/events \
-  -H 'content-type: application/json' -H 'x-user-id: org-1' \
-  -d '{"title":"Lagos Tech Meetup","city":"Lagos","venue":"Landmark Centre","startsAt":"2026-12-05T17:00:00Z"}'
+Create an organizer account:
+
+```powershell
+'{"name":"Demo Organizer","email":"organizer@example.com","password":"DemoPass123!","role":"organizer"}' |
+  curl.exe -sS -X POST http://localhost:3000/api/auth/signup `
+    -H "Content-Type: application/json" `
+    --data-binary '@-'
 ```
 
-`201` with the new draft event. Copy its id:
+Create an attendee account:
 
-```bash
-EVENT_ID=paste-the-id-here
+```powershell
+'{"name":"Ada Attendee","email":"ada@example.com","password":"DemoPass123!","role":"attendee"}' |
+  curl.exe -sS -X POST http://localhost:3000/api/auth/signup `
+    -H "Content-Type: application/json" `
+    --data-binary '@-'
 ```
 
-## 2. Add a ticket tier (organizer)
+If an account already exists, log in instead.
+
+## 2. Log in and save the tokens
+
+```powershell
+$ORGANIZER_TOKEN = ('{"email":"organizer@example.com","password":"DemoPass123!"}' |
+  curl.exe -sS -X POST http://localhost:3000/api/auth/login `
+    -H "Content-Type: application/json" `
+    --data-binary '@-' |
+  ConvertFrom-Json).token
+
+$ATTENDEE_TOKEN = ('{"email":"ada@example.com","password":"DemoPass123!"}' |
+  curl.exe -sS -X POST http://localhost:3000/api/auth/login `
+    -H "Content-Type: application/json" `
+    --data-binary '@-' |
+  ConvertFrom-Json).token
+
+$ORGANIZER_TOKEN
+$ATTENDEE_TOKEN
+```
+
+Use `Authorization: Bearer $ORGANIZER_TOKEN` for organizer calls and
+`Authorization: Bearer $ATTENDEE_TOKEN` for attendee calls.
+
+## 3. Create an event (organizer)
+
+```powershell
+$EVENT_ID = ('{"title":"Lagos Tech Meetup","city":"Lagos","venue":"Landmark Centre","startsAt":"2026-12-05T17:00:00Z"}' |
+  curl.exe -sS -X POST http://localhost:3000/api/events `
+    -H "Content-Type: application/json" `
+    -H "Authorization: Bearer $ORGANIZER_TOKEN" `
+    --data-binary '@-' |
+  ConvertFrom-Json).id
+
+$EVENT_ID
+```
+
+This returns `201` with a new draft event.
+
+## 4. Add a ticket tier (organizer)
 
 `priceCents` is whole cents (or kobo): 500000 is 5,000.00.
 
-```bash
-curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/tiers \
-  -H 'content-type: application/json' -H 'x-user-id: org-1' \
-  -d '{"name":"General","priceCents":500000,"capacity":100}'
+```powershell
+$TIER_ID = ('{"name":"General","priceCents":500000,"capacity":100}' |
+  curl.exe -sS -X POST "http://localhost:3000/api/events/$EVENT_ID/tiers" `
+    -H "Content-Type: application/json" `
+    -H "Authorization: Bearer $ORGANIZER_TOKEN" `
+    --data-binary '@-' |
+  ConvertFrom-Json).id
+
+$TIER_ID
 ```
 
-`201` with the tier, `sold: 0` and `seatsLeft: 100`. Copy its id:
+This returns `201` with `sold: 0` and `seatsLeft: 100`.
 
-```bash
-TIER_ID=paste-the-id-here
+## 5. Publish the event (organizer)
+
+```powershell
+curl.exe -sS -X POST "http://localhost:3000/api/events/$EVENT_ID/publish" `
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
-## 3. Publish the event (organizer)
+This returns `200` with `"status":"published"`. Publishing an event with no tiers returns `409 INVALID_STATE`.
 
-```bash
-curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/publish -H 'x-user-id: org-1'
+To take it off the public list, then publish it again:
+
+```powershell
+curl.exe -sS -X POST "http://localhost:3000/api/events/$EVENT_ID/unpublish" `
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
+
+curl.exe -sS -X POST "http://localhost:3000/api/events/$EVENT_ID/publish" `
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
-`200` with `"status":"published"`. An event with no tiers gets `409 INVALID_STATE`.
+## 6. Search published events (anyone)
 
-To take it off the public list again:
+All query parameters are optional: `q`, `city`, `from`, `to`, `maxPriceCents`,
+`onlyAvailable=true`, and `sort=date`, `sort=price`, or `sort=availability`.
+A date-only `to` includes the whole day.
 
-```bash
-curl -s -X POST http://localhost:3000/api/events/$EVENT_ID/unpublish -H 'x-user-id: org-1'
+```powershell
+curl.exe -sS "http://localhost:3000/api/events?city=lagos&maxPriceCents=600000&sort=price"
 ```
 
-(Publish it again before you carry on.)
+This returns `200` with `{"events":[...]}`. Draft events are not listed.
 
-## 4. Search published events (anyone)
+## 7. View one event (anyone)
 
-All query parameters are optional: `q` (title or venue), `city`, `from`, `to`
-(a date-only `to` includes the whole day), `maxPriceCents`, `onlyAvailable=true`,
-and `sort` = `date` (default), `price` or `availability`.
-
-```bash
-curl -s 'http://localhost:3000/api/events?city=lagos&maxPriceCents=600000&sort=price'
+```powershell
+curl.exe -sS "http://localhost:3000/api/events/$EVENT_ID"
 ```
 
-`200` with `{"events":[...]}`. Drafts are never listed.
+The response includes the event and its tiers, including `seatsLeft`.
 
-## 5. View one event (anyone)
+## 8. Book tickets (attendee)
 
-```bash
-curl -s http://localhost:3000/api/events/$EVENT_ID
+```powershell
+$PAID_REF = ("{\"tierId\":\"$TIER_ID\",\"quantity\":2}" |
+  curl.exe -sS -X POST http://localhost:3000/api/bookings `
+    -H "Content-Type: application/json" `
+    -H "Authorization: Bearer $ATTENDEE_TOKEN" `
+    --data-binary '@-' |
+  ConvertFrom-Json).reference
+
+$PAID_REF
 ```
 
-`200` with the event and its tiers, including `seatsLeft` for each.
+This returns `201` with a `pending` booking and whole-cents `amountCents`.
 
-## 6. Book tickets (attendee)
+## 9. View the booking (attendee)
 
-```bash
-curl -s -X POST http://localhost:3000/api/bookings \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
-  -d "{\"tierId\":\"$TIER_ID\",\"quantity\":2}"
+```powershell
+curl.exe -sS "http://localhost:3000/api/bookings/$PAID_REF" `
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
-`201` with a `pending` booking, its `amountCents` and its `reference`. Copy the reference:
+## 10. Pay with a mock card (attendee)
 
-```bash
-REF=paste-the-reference-here
+The mock gateway never sees a card number. `tok_success` succeeds and `tok_declined` is declined.
+
+A declined card returns `402 PAYMENT_DECLINED`; the booking stays pending:
+
+```powershell
+'{"paymentToken":"tok_declined"}' |
+  curl.exe -sS -X POST "http://localhost:3000/api/bookings/$PAID_REF/pay" `
+    -H "Content-Type: application/json" `
+    -H "Authorization: Bearer $ATTENDEE_TOKEN" `
+    --data-binary '@-'
 ```
 
-## 7. View a booking (the attendee who made it)
+A valid card changes the booking to `paid`:
 
-```bash
-curl -s http://localhost:3000/api/bookings/$REF -H 'x-user-id: ada'
+```powershell
+'{"paymentToken":"tok_success"}' |
+  curl.exe -sS -X POST "http://localhost:3000/api/bookings/$PAID_REF/pay" `
+    -H "Content-Type: application/json" `
+    -H "Authorization: Bearer $ATTENDEE_TOKEN" `
+    --data-binary '@-'
 ```
 
-## 8. Pay for a booking (the attendee who made it)
+Paying again returns `409 INVALID_TRANSITION`, and the card is not charged twice.
 
-The mock gateway never sees a card number. It takes a payment token instead:
-`tok_success` pays, `tok_declined` is declined.
+## 11. Cancel a separate unpaid booking (attendee)
 
-A declined card (`402 PAYMENT_DECLINED`, the booking stays pending):
+Make a second booking with a separate reference, then cancel it:
 
-```bash
-curl -s -X POST http://localhost:3000/api/bookings/$REF/pay \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
-  -d '{"paymentToken":"tok_declined"}'
+```powershell
+$CANCEL_REF = ("{\"tierId\":\"$TIER_ID\",\"quantity\":1}" |
+  curl.exe -sS -X POST http://localhost:3000/api/bookings `
+    -H "Content-Type: application/json" `
+    -H "Authorization: Bearer $ATTENDEE_TOKEN" `
+    --data-binary '@-' |
+  ConvertFrom-Json).reference
+
+curl.exe -sS -X POST "http://localhost:3000/api/bookings/$CANCEL_REF/cancel" `
+  -H "Authorization: Bearer $ATTENDEE_TOKEN"
+
+curl.exe -sS "http://localhost:3000/api/events/$EVENT_ID"
 ```
 
-A valid card (`200`, `"status":"paid"`):
-
-```bash
-curl -s -X POST http://localhost:3000/api/bookings/$REF/pay \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
-  -d '{"paymentToken":"tok_success"}'
-```
-
-Paying again gets `409 INVALID_TRANSITION`, and the card is not charged a second time.
-
-## 9. Cancel an unpaid booking (the attendee who made it)
-
-Make a second booking (step 6) and cancel it. Its seats go back to the tier.
-
-```bash
-curl -s -X POST http://localhost:3000/api/bookings/$REF/cancel -H 'x-user-id: ada'
-```
-
-`200` with `"status":"cancelled"`. A paid booking gets `409 INVALID_STATE`:
-cancelling paid bookings means refunds, which arrive in Build 8.
-
-## Health check
-
-```bash
-curl -s http://localhost:3000/health
-```
+The cancellation returns `200` with `"status":"cancelled"`, and the final event view shows the seats restored.
