@@ -346,6 +346,9 @@ export const openApiDocument = {
     '/api/waitlist/offers/{offerId}/accept': {
       post: { tags: ['Bookings'], summary: 'Accept a timed waitlist offer', operationId: 'acceptWaitlistOffer', security: asUser, parameters: [{ name: 'offerId', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Offer accepted and booking created.', ...json({ type: 'object' }) }, 401: errors.unauthenticated, 403: errors.forbidden, 404: errors.notFound, 409: errorResponse('The offer expired.', ['OFFER_EXPIRED']) } },
     },
+    '/api/checkin': {
+      post: { tags: ['Bookings'], summary: 'Check in a signed ticket', operationId: 'checkin', security: asUser, responses: { 200: { description: 'Ticket admitted.', ...json({ type: 'object' }) }, 400: errorResponse('Invalid ticket.', ['INVALID']), 401: errors.unauthenticated, 403: errors.forbidden, 409: errorResponse('Ticket already used.', ['DUPLICATE']) } },
+    },
   },
   components: {
     securitySchemes: {

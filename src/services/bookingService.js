@@ -13,6 +13,7 @@ import { requireQuantity, requireText, soldOutError } from '../domain/validation
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { requireActor } from './eventService.js';
 import { offerNextWaitlistSeat } from './seatService.js';
+import { signTicket } from '../lib/ticketToken.js';
 
 export const HOLD_MS = 10 * 60 * 1000;
 
@@ -24,7 +25,7 @@ function toPublicBooking(booking) {
   return visible;
 }
 
-export function createBookingService({ repository, paymentGateway, now = () => new Date() }) {
+export function createBookingService({ repository, paymentGateway, now = () => new Date(), ticketSecret }) {
   async function getOwnBooking(actorId, reference) {
     const booking = await repository.findBookingByReference(String(reference).toUpperCase());
     if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
@@ -96,8 +97,13 @@ export function createBookingService({ repository, paymentGateway, now = () => n
             repository.findEvent(booking.eventId),
             repository.findTier(booking.tierId),
           ]);
+          const visible = toPublicBooking(booking);
+          if (ticketSecret && (booking.status === 'paid' || booking.status === 'checked_in')) {
+            const issuedAt = Number.isNaN(new Date(booking.paidAt).getTime()) ? Date.now() : new Date(booking.paidAt).getTime();
+            visible.ticketCode = signTicket({ bookingReference: booking.reference, issuedAt }, ticketSecret);
+          }
           return {
-            ...toPublicBooking(booking),
+            ...visible,
             event: event && { title: event.title, city: event.city, venue: event.venue, startsAt: event.startsAt },
             tierName: tier?.name,
           };
@@ -150,7 +156,9 @@ export function createBookingService({ repository, paymentGateway, now = () => n
       }
 
       const paid = { ...booking, status: 'paid', chargeId: charge.chargeId, paidAt: currentTime.toISOString() };
-      return toPublicBooking(await repository.updateBooking(paid));
+      const saved = toPublicBooking(await repository.updateBooking(paid));
+      if (ticketSecret) saved.ticketCode = signTicket({ bookingReference: booking.reference, issuedAt: currentTime.getTime() }, ticketSecret);
+      return saved;
     },
 
     async previewCancel(actorId, reference) {

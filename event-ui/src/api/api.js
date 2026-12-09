@@ -36,7 +36,7 @@ async function request(path, { method = 'GET', body } = {}) {
       clearSession();
       window.dispatchEvent(new Event(SESSION_EXPIRED));
     }
-    throw Object.assign(new Error(message), { status: response.status, code });
+    throw Object.assign(new Error(message), { status: response.status, code, details: data?.error?.details });
   }
   return data;
 }
@@ -111,6 +111,10 @@ export function joinWaitlist({ tierId, quantity = 1 }) {
 
 export function listWaitlist() {
   return request('/api/waitlist');
+}
+
+export function checkin(eventId, code) {
+  return request('/api/checkin', { method: 'POST', body: { eventId, code } });
 }
 
 export function acceptWaitlistOffer(offerId) {

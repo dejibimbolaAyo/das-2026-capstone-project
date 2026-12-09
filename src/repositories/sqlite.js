@@ -59,6 +59,7 @@ const toBooking = (row) =>
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
     refundCents: row.refund_cents,
+    checkedInAt: row.checked_in_at,
   });
 
 const toWaitlistEntry = (row) => row && ({
@@ -121,17 +122,22 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
 
     insertBooking: db.prepare(
       `INSERT INTO bookings (id, reference, user_id, event_id, tier_id, quantity, amount_cents,
-                             status, charge_id, created_at, paid_at, cancelled_at, refund_cents)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             status, charge_id, created_at, paid_at, cancelled_at, refund_cents, checked_in_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     findBookingByReference: db.prepare('SELECT * FROM bookings WHERE reference = ?'),
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC'),
     updateBooking: db.prepare(
-      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?
+      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?, checked_in_at = ?
        WHERE reference = ?`,
     ),
+    checkInBooking: db.prepare(
+      `UPDATE bookings SET status = 'checked_in', checked_in_at = ?
+       WHERE reference = ? AND status = 'paid' AND event_id = ? AND checked_in_at IS NULL`,
+    ),
+    findCheckedInBooking: db.prepare('SELECT checked_in_at FROM bookings WHERE reference = ?'),
     transitionBooking: db.prepare(
-      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?
+      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?, checked_in_at = ?
        WHERE reference = ? AND status = ?`,
     ),
     listPendingOlder: db.prepare("SELECT * FROM bookings WHERE status = 'pending' AND created_at < ?"),
@@ -238,6 +244,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.paidAt ?? null,
         booking.cancelledAt ?? null,
         booking.refundCents ?? null,
+        booking.checkedInAt ?? null,
       );
       return findBooking(booking.reference);
     },
@@ -254,9 +261,17 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.paidAt ?? null,
         booking.cancelledAt ?? null,
         booking.refundCents ?? null,
+        booking.checkedInAt ?? null,
         booking.reference,
       );
       return findBooking(booking.reference);
+    },
+    async checkInBooking(reference, eventId, checkedInAt) {
+      const changed = sql.checkInBooking.run(checkedInAt, reference, eventId).changes === 1;
+      if (changed) return { outcome: 'checked_in', checkedInAt };
+      const row = sql.findCheckedInBooking.get(reference);
+      if (row?.checked_in_at) return { outcome: 'duplicate', checkedInAt: row.checked_in_at };
+      return { outcome: 'invalid' };
     },
     async transitionBooking(reference, expectedStatus, changes) {
       return sql.transitionBooking.run(
@@ -265,6 +280,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         changes.paidAt ?? null,
         changes.cancelledAt ?? null,
         changes.refundCents ?? null,
+        changes.checkedInAt ?? null,
         reference,
         expectedStatus,
       ).changes === 1;

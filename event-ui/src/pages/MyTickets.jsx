@@ -96,6 +96,22 @@ export default function MyTickets() {
                   <Typography variant="body2" color="text.secondary">
                     Reference <strong>{b.reference}</strong>
                   </Typography>
+                  {(b.status === 'paid' || b.status === 'checked_in') && b.ticketCode && (
+                    <Stack spacing={1} sx={{ mt: 2, maxWidth: 520 }}>
+                      <Typography variant="subtitle2">QR ticket code</Typography>
+                      <img
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(b.ticketCode)}`}
+                        alt="Signed ticket QR code"
+                        style={{ width: 220, height: 220, border: '1px solid #ddd' }}
+                      />
+                      <Typography variant="body2" sx={{ wordBreak: 'break-all', fontFamily: 'monospace' }}>{b.ticketCode}</Typography>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => navigator.clipboard?.writeText(b.ticketCode)}
+                      >Copy ticket code</Button>
+                    </Stack>
+                  )}
                 </div>
                 <Stack spacing={1} sx={{ alignItems: 'flex-end' }}>
                   <Chip label={b.status} color={STATUS_COLOR[b.status] ?? 'default'} size="small" />

@@ -68,3 +68,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 Refund: The preview showed ₦15,000, and the cancelled ticket became Refunded.
 Waitlist: The second attendee joined the sold-out event, received a timed offer after the first attendee cancelled, and got a Pending booking after accepting.
 Tests: The updated suite reported 212 passing tests.
+
+### Build 9
+**What I asked:**I asked AI to finish Build 9 and help me test QR ticket check-in.
+- **What came back:**The app showed a QR code for my paid ticket and let staff check it in.
+- **What was wrong (or "nothing"):**The first check-in worked. Submitting the same ticket again showed “Ticket already in use.” The local tests passed.

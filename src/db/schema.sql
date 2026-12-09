@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   created_at    TEXT NOT NULL,
   paid_at       TEXT,
   cancelled_at  TEXT,
+  checked_in_at TEXT,
   refund_cents  INTEGER CHECK (refund_cents IS NULL OR (typeof(refund_cents) = 'integer' AND refund_cents >= 0))
 );
 
