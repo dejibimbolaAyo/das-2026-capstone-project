@@ -3,13 +3,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing</title>
+    <title>Events | Event Ticketing</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/css/styles.css">
   </head>
   <body>
     <header class="site-header">
       <a class="brand" href="/">Event Ticketing</a>
-      <a href="/docs">API docs</a>
+      <nav id="nav" aria-label="Main"></nav>
     </header>
     <main>
       <h1>Find an event</h1>
@@ -21,7 +22,7 @@
         </div>
         <div class="field">
           <label for="city">City</label>
-          <select id="city" name="city"><option value="">All cities</option></select>
+          <input id="city" name="city" type="text" placeholder="For example Lagos">
         </div>
         <div class="field">
           <label for="maxPrice">Maximum price (₦)</label>
@@ -40,6 +41,7 @@
 
       <p id="status" role="status" class="status"></p>
       <ul id="events" class="event-list"></ul>
+      <nav id="pager" class="pager" aria-label="Pages of events"></nav>
     </main>
     <script type="module" src="/js/pages/home.js"></script>
   </body>

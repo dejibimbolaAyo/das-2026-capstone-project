@@ -1,8 +1,15 @@
 import * as api from '../api.js';
+import { renderNav } from '../nav.js';
+import { loadSession } from '../session.js';
 import { el, clear, formatMoney, formatDate, formatCountdown } from '../ui.js';
 
+renderNav();
+
 const page = document.querySelector('#page');
-const eventId = new URLSearchParams(location.search).get('id');
+const params = new URLSearchParams(location.search);
+const eventId = params.get('id');
+const resumeReference = params.get('booking'); // from "Pay now" on My tickets, or an accepted waitlist offer
+const user = loadSession()?.user ?? null;
 let countdownTimer = null;
 
 function showError(message) {
@@ -32,25 +39,65 @@ async function showEvent(notice) {
     el('p', { class: 'meta', text: formatDate(event.startsAt) }),
     el('p', { role: 'alert', class: 'error', id: 'notice', text: notice ?? '' }),
     el('h2', { text: 'Tickets' }),
-    el('ul', { class: 'tier-list' }, event.tiers.map((tier) => tierRow(event, tier))),
+    event.tiers.length === 0
+      ? el('p', { class: 'status', text: 'No tickets are on sale yet.' })
+      : el('ul', { class: 'tier-list' }, event.tiers.map((tier) => tierRow(event, tier))),
     el('section', { id: 'checkout', 'aria-live': 'polite' }),
   );
+
+  if (resumeReference && user?.role === 'attendee') resumeCheckout(event);
 }
 
-function tierRow(event, tier) {
+// Pick up a pending booking (the seats are already held) and go straight to paying.
+async function resumeCheckout(event) {
+  try {
+    const booking = await api.getBooking(resumeReference);
+    const tier = event.tiers.find((t) => t.id === booking.tierId);
+    if (booking.status === 'pending' && tier) showCheckout(event, tier, booking);
+  } catch (error) {
+    document.querySelector('#notice').textContent = `Could not open that booking: ${error.message}`;
+  }
+}
+
+// What the right-hand side of a tier shows depends on who is looking.
+function tierActions(event, tier, max) {
   const soldOut = tier.seatsLeft === 0;
-  const max = Math.min(10, tier.seatsLeft);
-  const inputId = `qty-${tier.id}`;
   const message = el('p', { role: 'alert', class: 'error', text: '' });
 
-  const input = el('input', { id: inputId, name: 'quantity', type: 'number', min: 1, max, value: 1, disabled: soldOut });
-  const button = el('button', { type: 'submit', class: 'primary', disabled: soldOut, text: soldOut ? 'Sold out' : 'Book' });
+  if (!user) {
+    const next = encodeURIComponent(`/event?id=${event.id}`);
+    return [el('p', {}, [el('a', { href: `/login?next=${next}`, text: 'Log in to book' })])];
+  }
+  if (user.role !== 'attendee') {
+    return [el('p', { class: 'meta', text: 'Only attendee accounts can book.' })];
+  }
 
-  const form = el('form', { class: 'tier-form' }, [
-    el('label', { for: inputId, text: 'Quantity' }),
-    input,
-    button,
-  ]);
+  if (soldOut) {
+    const note = el('p', { class: 'status', role: 'status', text: '' });
+    const join = el('button', {
+      type: 'button',
+      text: 'Join waitlist',
+      onclick: async () => {
+        message.textContent = '';
+        try {
+          const entry = await api.joinWaitlist(tier.id, 1);
+          join.disabled = true;
+          note.textContent = `You are number ${entry.position} in line. Offers appear under My tickets.`;
+        } catch (error) {
+          message.textContent =
+            error.code === 'ALREADY_ON_WAITLIST' ? 'You are already on the waitlist for this tier.'
+              : error.code === 'NOT_SOLD_OUT' ? 'A seat just became free. Refresh the page and book it.'
+                : error.message;
+        }
+      },
+    });
+    return [join, note, message];
+  }
+
+  const inputId = `qty-${tier.id}`;
+  const input = el('input', { id: inputId, name: 'quantity', type: 'number', min: 1, max, value: 1 });
+  const button = el('button', { type: 'submit', class: 'primary', text: 'Book' });
+  const form = el('form', { class: 'tier-form' }, [el('label', { for: inputId, text: 'Quantity' }), input, button]);
 
   form.addEventListener('submit', async (submitEvent) => {
     submitEvent.preventDefault();
@@ -63,8 +110,7 @@ function tierRow(event, tier) {
     message.textContent = '';
     button.disabled = true;
     try {
-      const booking = await api.createBooking({ tierId: tier.id, quantity });
-      showCheckout(event, tier, booking);
+      showCheckout(event, tier, await api.createBooking({ tierId: tier.id, quantity }));
     } catch (error) {
       if (error.code === 'SOLD_OUT') {
         // The page was out of date. Reload so it shows the real numbers.
@@ -75,7 +121,12 @@ function tierRow(event, tier) {
       }
     }
   });
+  return [form, message];
+}
 
+function tierRow(event, tier) {
+  const soldOut = tier.seatsLeft === 0;
+  const max = Math.min(10, tier.seatsLeft);
   return el('li', { class: 'tier' }, [
     el('div', { class: 'tier-info' }, [
       el('h3', { text: tier.name }),
@@ -84,12 +135,12 @@ function tierRow(event, tier) {
         ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
         : el('p', { class: 'meta', text: `${tier.seatsLeft} seats left` }),
     ]),
-    form,
-    message,
+    ...tierActions(event, tier, max),
   ]);
 }
 
 function showCheckout(event, tier, booking) {
+  clearInterval(countdownTimer);
   const checkout = document.querySelector('#checkout');
   clear(checkout);
 
@@ -136,9 +187,13 @@ function showCheckout(event, tier, booking) {
       clearInterval(countdownTimer);
       showConfirmation(event, tier, paid);
     } catch (error) {
-      errorBox.textContent =
-        error.code === 'PAYMENT_DECLINED' ? 'Your card was declined. You can try again.' : `Payment failed: ${error.message}`;
-      payButton.disabled = false; // the booking stays pending, so the user can retry
+      if (error.code === 'BOOKING_EXPIRED') {
+        errorBox.textContent = 'This booking expired. Please book again.';
+      } else {
+        errorBox.textContent =
+          error.code === 'PAYMENT_DECLINED' ? 'Your card was declined. You can try again.' : `Payment failed: ${error.message}`;
+        payButton.disabled = false; // the booking stays pending, so the user can retry
+      }
     }
   });
 
@@ -161,6 +216,7 @@ function showConfirmation(event, tier, booking) {
     el('p', { text: `${booking.quantity} × ${tier.name} for ${event.title}` }),
     el('p', { class: 'price', text: `Paid ${formatMoney(booking.amountCents)}` }),
     el('p', { text: `Reference: ${booking.reference}` }),
+    el('p', {}, [el('a', { href: '/tickets', text: 'See my ticket and its QR code' })]),
     el('p', {}, [el('a', { href: '/', text: 'Back to all events' })]),
   );
 }

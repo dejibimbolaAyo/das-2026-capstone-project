@@ -5,7 +5,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { qrMatrix } from '../event-ui/src/lib/qr.js';
+import { qrMatrix } from '../public/js/qr.js';
 import { signTicket } from '../src/lib/ticketToken.js';
 
 const TICKET = signTicket('K7M2Q9XA', 'a-secret-of-sixteen+');

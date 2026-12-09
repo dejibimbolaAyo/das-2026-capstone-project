@@ -193,4 +193,6 @@ AUTH_SECRET=some-long-random-text TICKET_SECRET=a-different-long-random-text npm
 - `.github/workflows/ci.yml` runs `npm test` on every push and pull request.
 - What we protect and how: [docs/security-checklist.md](docs/security-checklist.md).
 
-Demo path: `npm run seed`, start the server with both secrets, then in `event-ui` run `npm run dev`. Log in as `organizer@demo.test` and publish (or use a seeded event), as `attendee@demo.test` book and pay, open **My tickets** and press **Show QR code**, then as `staff@demo.test` open **Check-in**, paste the code, and scan it twice. All demo passwords are `demo-password-1`.
+Demo path: `npm run seed`, start the server with both secrets, then open http://localhost:3000. The website is plain HTML, CSS and JavaScript in `public/` (no framework). Log in as `organizer@demo.test` to publish an event (or use a seeded one), as `attendee@demo.test` to book and pay, open **My tickets** and press **Show QR code**, then as `staff@demo.test` open **Check-in**, paste the code, and scan it twice. All demo passwords are `demo-password-1`.
+
+Pages: `/` (browse, paginated), `/event?id=...` (tickets, checkout, waitlist), `/login`, `/tickets` (QR, cancel with refund preview, waitlist offers), `/organizer` (events, tiers, publish, assign staff), `/checkin` (staff). Every page loads its own script from `public/js/`, because the Content-Security-Policy forbids inline scripts and styles.

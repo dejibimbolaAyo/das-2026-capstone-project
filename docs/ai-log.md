@@ -93,3 +93,14 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - I have not run the browser path (My tickets, Show QR code, then staff Check-in). What was checked: the React app builds, and the same path ran against the real server with `curl`. TODO(me): run it in the browser and write what you see.
 - **Rules I was unsure about:** whether a random ticket secret per start is acceptable when `TICKET_SECRET` is unset (the prompt says "no default value"); I chose a random one with a console warning, so QR codes stop working after a restart. Camera scanning is not built: staff paste the code text.
 
+### Prompt 2: the browser pages, in plain HTML, CSS and JavaScript
+- **What I asked:** Build the pages in `public/` with no framework, following the course rules, using the real API: login, my tickets with the QR code, organizer, staff check-in, and the existing home and event pages.
+- **What came back:** `public/login.html`, `tickets.html`, `organizer.html`, `checkin.html` with page scripts in `public/js/pages/`, shared `session.js`, `nav.js`, `qrSvg.js`, a `fetch`-based `api.js` that replaces the mock (and `mockData.js` is removed), the QR encoder as `public/js/qr.js`, a paginated home page, waitlist and "resume payment" on the event page, and `test/pages.test.js`.
+- **What was wrong (or "nothing"):**
+  - Earlier in this build I had added React screens in `event-ui/`, which goes against the course's "no framework" rule. They are replaced by these pages. The React app from before this build is still in the repo and was not deleted.
+  - The home page filtered cities with a drop-down built from the first page of events, which stops working once events are paged; it is now a text box.
+  - The first browser run found only test problems, not page bugs: my script read a message before the page had finished loading, and a favicon request returned 404 (fixed with an empty icon link).
+  - Checked in real Chrome with 27 scripted steps: paging, filters, redirect to login and back, signup, booking and paying, the QR drawn, the refund preview, wrong-role pages, organizer create/tier/staff/publish, and staff admit, duplicate, edited and wrong-event scans. No console errors and no CSP violations.
+  - Not checked: a phone camera scanning the QR from the screen, screen readers, and small screens beyond the default layout.
+  - TODO(me): anything you find when you click through the pages yourself.
+
