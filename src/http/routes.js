@@ -24,7 +24,7 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, authService, authSecret, now }) {
+export function registerApiRoutes(router, { eventService, bookingService, waitlistService, authService, authSecret, now }) {
   const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
 
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
@@ -98,10 +98,33 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
     body: await bookingService.pay(requireRole(request, 'attendee').id, params.reference, body),
   }));
 
+  router.get('/api/bookings/:reference/cancel-preview', async ({ request, params }) => ({
+    status: 200,
+    body: await bookingService.previewCancel(requireRole(request, 'attendee').id, params.reference),
+  }));
+
+
   router.post('/api/bookings/:reference/cancel', async ({ request, params }) => ({
     status: 200,
     body: await bookingService.cancel(requireRole(request, 'attendee').id, params.reference),
   }));
+
+  // --- Waitlists and timed seat offers ---
+  router.post('/api/waitlist', async ({ request, body }) => ({
+    status: 201,
+    body: await waitlistService.join(requireRole(request, 'attendee').id, body),
+  }));
+
+  router.get('/api/waitlist', async ({ request }) => ({
+    status: 200,
+    body: { entries: await waitlistService.listMine(requireRole(request, 'attendee').id) },
+  }));
+
+  router.post('/api/waitlist/offers/:offerId/accept', async ({ request, params }) => ({
+    status: 200,
+    body: await waitlistService.accept(requireRole(request, 'attendee').id, params.offerId),
+  }));
+
 
   return router;
 }

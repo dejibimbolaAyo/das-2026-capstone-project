@@ -63,3 +63,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 **What I asked:** I asked AI to help me test organizer and attendee accounts in the browser.
 - **What came back:** AI helped me check that my event was published and that the demo attendee could sign in.
 - **What was wrong (or "nothing"):** I was still signed in as an organizer when I tried to book. After switching to the attendee account, I booked and paid for a ticket. It appeared as Paid in My tickets. The automated tests reported 0 failures.
+
+# Build 8
+Refund: The preview showed ₦15,000, and the cancelled ticket became Refunded.
+Waitlist: The second attendee joined the sold-out event, received a timed offer after the first attendee cancelled, and got a Pending booking after accepting.
+Tests: The updated suite reported 212 passing tests.
