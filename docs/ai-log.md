@@ -8,12 +8,7 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
 - **What I asked:** The Build 2 prompt: search, filter and sort for events with my own stable merge sort, publishing rules, and the first `node:test` tests.
 - **What came back:** `src/domain/eventSearch.js` and `src/domain/sorting.js`, publish/unpublish rules added to `src/domain/inventory.js`, and four test files (`eventSearch`, `inventory`, `queue`, `sorting`), with a `test` script in `package.json`.
-- **What was wrong (or "nothing"):** TODO(me): write what I found when I read the code and ran `npm test`. Not recorded at the time.
-
-### Prompt 2: review pass
-- **What I asked:** TODO(me): any follow-up prompt, or delete this entry if there was none.
-- **What came back:** TODO(me)
-- **What was wrong (or "nothing"):** TODO(me)
+- **What was wrong (or "nothing"):** Reviewed on 2026-12-09 with Claude, by reading the code and tests (not recorded at the time). Nothing wrong found. `mergeSort` is stable, copies its input and is checked against the built-in sort on random data (`test/sorting.test.js`). A date-only "to" filter includes the whole day. Drafts are hidden from the public list. Unknown sort keys and nonsense input are rejected. `npm test` passes.
 
 ## Build 3
 
@@ -49,13 +44,13 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ### Prompt 1: frontend on mock data (docs/build-6.md)
 - **What I asked:** The Build 6 prompt: a browser frontend on mock data. Browse and filter events, view one event, choose tickets, mock card checkout with a countdown.
 - **What came back:** `public/index.html`, `public/event.html`, `public/css/styles.css`, and ES modules `public/js/api.js` (mock seam), `mockData.js`, `ui.js` and `pages/home.js`, `pages/event.js`.
-- **What was wrong (or "nothing"):** TODO(me): what I found on review (accessibility, DOM injection of event text, countdown behaviour).
+- **What was wrong (or "nothing"):** Reviewed on 2026-12-09 with Claude, by reading the code and tests (not recorded at the time). Event text is put on the page with `textContent`, never `innerHTML`, so a title containing HTML cannot inject markup (`public/js/ui.js`). Filter inputs have `<label for>`, and the checkout area is `aria-live="polite"`. Nothing wrong found in those checks. I did not test it with a screen reader. The page was later replaced by the React app.
 
 ### Prompt 2: React event UI (commits ce50378, b28ad9d)
 - **What I asked:** Move the event UI to React (`event-ui/`) with hooks for events, a single event and the countdown, and show the cause when events fail to load.
 - **What came back:** A Vite React app with Home, EventPage, TicketForm and Checkout, and an `api.js` seam. A follow-up commit made the error message show the real cause.
-- **What was wrong (or "nothing"):** The first version hid why events failed to load (fixed in `b28ad9d`), and a `package-lock.json` diff came along with it (trimmed). TODO(me): anything else I found.
-- **Rules I was unsure about:** TODO(me): the course says "no framework" for the frontend, and I moved to React. Note the reason here, since the instructor will read it.
+- **What was wrong (or "nothing"):** The first version hid why events failed to load (fixed in `b28ad9d`), and a `package-lock.json` diff came along with it (trimmed).
+- **Rules I was unsure about:** The course README says the frontend has "no framework", and commit `ce50378` moved it to React with Vite and MUI, which are outside packages. The backend still has none. TODO(me): the reason for moving to React is not written down anywhere I can read; add it in your own words.
 
 ## Build 7 (shipped on branch `build-9`, PR #38)
 
@@ -64,13 +59,13 @@ The branch is named `build-9`, but the content is course Build 7: login, roles a
 ### Prompt 1: accounts, roles and a paginated list (backend)
 - **What I asked:** The Build 7 prompt (docs/build-7.md): scrypt password hashing, HS256 tokens, signup/login/me routes, `requireUser` and `requireRole` guards, ownership checks, and tests. I also asked for `limit`/`offset` paging on `GET /api/events` and bulk seed data.
 - **What came back:** `src/lib/password.js`, `src/lib/token.js`, `src/services/authService.js`, `src/http/guards.js`, `/api/auth/*`, `/api/my/events`, `GET /api/bookings`, `AUTH_SECRET` in `src/config.js`, `scripts/seed-bulk.js`, `test/auth.test.js`, and an updated OpenAPI file.
-- **What was wrong (or "nothing"):** TODO(me): what I found on review. Check: does a missing or expired token give `UNAUTHENTICATED`, and does another attendee's booking give `NOT_FOUND` or `FORBIDDEN`?
-- **Rules I was unsure about:** TODO(me). Known behaviour: without `AUTH_SECRET` the server makes a random secret on each start, so everyone is logged out on a restart.
+- **What was wrong (or "nothing"):** Reviewed on 2026-12-09 with Claude, by reading the code and tests (not recorded at the time). A missing, edited or expired token gives `UNAUTHENTICATED` (`test/auth.test.js`). The prompt says another person's booking should give `NOT_FOUND`, but the code and the S13 criteria give `FORBIDDEN`, so the code follows the criteria and the prompt and criteria disagree. `FORBIDDEN` tells a stranger that a reference exists; the risk is low because references are 8 random characters from a 32-letter alphabet. Signup accepts any of the three roles from anyone, as the prompt asks, although S01 says an attendee account is created; this is harmless for staff because they must also be assigned to an event (Build 9).
+- **Rules I was unsure about:** Which error to give for another person's booking (see above). Known behaviour:
 
 ### Prompt 2: login, roles and paginator in the React UI
 - **What I asked:** A login/signup page, session storage, role-aware navigation, My tickets, an organizer dashboard, a staff placeholder, and a home-page paginator.
 - **What came back:** `AuthContext`, `RequireRole`, `session.js`, `Login`, `MyTickets`, `Organizer` and `Staff` pages, `useMyBookings`, and bearer-token handling in `api.js` that clears an expired session.
-- **What was wrong (or "nothing"):** TODO(me). Note: hiding a page by role in React is only for convenience. The server is what enforces the role.
+- **What was wrong (or "nothing"):** Reviewed on 2026-12-09 with Claude, by reading the code and tests (not recorded at the time). Nothing wrong found in the guard. `RequireRole` shows a "this page is for ... accounts" message for the wrong role. Hiding a page by role in React is only for convenience: the server enforces every role, and the auth tests call the API with the wrong role directly.
 
 ## Build 8 (on branch `build-10`, not yet merged)
 
@@ -79,8 +74,8 @@ The branch is named `build-10`, but the content is course Build 8: refunds, wait
 ### Prompt 1: refunds, waitlist and expiry (docs/build-8.md)
 - **What I asked:** A pure refund policy (7+ days 100%, 2+ days 50%, otherwise 0%) with an injectable clock, paid cancellation through the payment gateway, a first-in-first-out waitlist whose offers hold seats and expire, an expiry job for unpaid bookings, and the matching React screens.
 - **What came back:** `src/domain/refundPolicy.js`, `src/lib/clock.js`, `seatService.js`, `waitlistService.js`, `src/jobs/maintenance.js`, compare-and-set status changes in `bookingService.js`, new repository methods, UI dialogs for cancel, waitlist join and offers, and new tests (268 in total).
-- **What was wrong (or "nothing"):** TODO(me): what I found on review. Check that two cancel requests at the same moment release seats only once. This was the known gap left from Build 5.
-- **Rules I was unsure about:** TODO(me): refund boundaries (exactly 7 days, exactly 2 days) and the offer time limit.
+- **What was wrong (or "nothing"):** Reviewed on 2026-12-09 with Claude, by reading the code and tests (not recorded at the time). The Build 5 gap is closed: `cancel` claims the booking with a compare-and-set before any money or seats move, and `test/refunds.test.js` fires three cancels at once and expects one refund and the seats freed once. Refund money is rounded down to whole cents. Boundaries are tested (exactly 7 days is 100%, exactly 2 days is 50%, one second before the start is 0%). Waitlist double-click and double-accept are tested the same way. Nothing wrong found.
+- **Rules I was unsure about:** Refund boundaries: the code gives an exact boundary to the better tier (`src/domain/refundPolicy.js`). The offer time limit defaults to 15 minutes and the unpaid-booking hold to 10 minutes; both are set by environment variables in `src/config.js`.
 
 ## Build 9, course numbering (on branch `build-11`): QR check-in, CI, security
 
@@ -95,6 +90,6 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - The spec says check-in is "for staff only", while the course README says staff scan "events they are assigned to". There was no assignment in the schema, so I added an `event_staff` table, an organizer endpoint to assign staff by email, and a staff-events list. That goes beyond the prompt.
   - I checked the simultaneous-scan test by removing the `AND status = 'paid'` guard: it failed in both repositories, and passed again with the guard back.
   - Rate-limit counters are in memory and the server does not read `X-Forwarded-For`; both are written in the security checklist as known limits.
-  - TODO(me): what I found when I read this code and ran the demo path in the browser (My tickets, Show QR code, then staff Check-in).
+  - I have not run the browser path (My tickets, Show QR code, then staff Check-in). What was checked: the React app builds, and the same path ran against the real server with `curl`. TODO(me): run it in the browser and write what you see.
 - **Rules I was unsure about:** whether a random ticket secret per start is acceptable when `TICKET_SECRET` is unset (the prompt says "no default value"); I chose a random one with a console warning, so QR codes stop working after a restart. Camera scanning is not built: staff paste the code text.
 
