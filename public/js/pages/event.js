@@ -40,32 +40,66 @@ async function showEvent(notice) {
   document.title = `${event.title} | Gatepass`;
   clear(page);
   const ended = new Date(event.startsAt).getTime() <= Date.now(); // the server refuses bookings then too
-  const fact = (label, value) => el('div', { class: 'fact' }, [el('span', { class: 'fact-label', text: label }), el('b', { text: value })]);
+  const start = new Date(event.startsAt);
+  const where = [event.venue, event.city].filter(Boolean).join(', ');
+  const fact = (label, value, note) =>
+    el('div', { class: 'fact' }, [
+      el('span', { class: 'fact-label', text: label }),
+      el('b', { text: value }),
+      note ? el('span', { class: 'fact-note', text: note }) : null,
+    ]);
+  const step = (when, title, text, tone) =>
+    el('li', { class: `step-item ${tone}` }, [
+      el('span', { class: 'step-when', text: when }),
+      el('b', { text: title }),
+      el('span', { class: 'fact-note', text }),
+    ]);
+  const prices = event.tiers.map((tier) => tier.priceCents);
+  const fromPrice = prices.length ? Math.min(...prices) : null;
   page.append(
     el('a', { class: 'back-link', href: '/', text: '← All events' }),
-    el('div', { class: 'event-head' }, [
-      el('div', { id: 'seats-pill' }, [ended ? el('span', { class: 'pill pill-grey', text: 'Ended' }) : seatsPill(event.seatsLeft)]),
-      el('h1', { text: event.title }),
-      el('p', { class: 'meta', text: `${formatDate(event.startsAt)} · ${[event.venue, event.city].filter(Boolean).join(', ')}` }),
+    el('header', { class: 'event-hero' }, [
+      el('div', { class: 'date-tile', 'aria-hidden': 'true' }, [
+        el('span', { class: 'date-month', text: start.toLocaleString('en-GB', { month: 'short' }) }),
+        el('span', { class: 'date-day', text: String(start.getDate()) }),
+      ]),
+      el('div', { class: 'hero-text' }, [
+        el('div', { id: 'seats-pill' }, [ended ? el('span', { class: 'pill pill-grey', text: 'Ended' }) : seatsPill(event.seatsLeft)]),
+        el('h1', { text: event.title }),
+        el('p', { class: 'hero-meta', text: `${formatDate(event.startsAt)} · ${where}` }),
+      ]),
     ]),
     el('p', { role: 'alert', class: 'error', id: 'notice', text: notice ?? '' }),
     el('div', { class: 'event-layout' }, [
       el('div', { class: 'event-main' }, [
-        el('div', { class: 'facts' }, [
-          fact('When', formatDate(event.startsAt)),
-          fact('Where', [event.venue, event.city].filter(Boolean).join(', ')),
-          fact('Refund policy', '100% until 7 days before, 50% until 2 days before'),
-          fact('Entry', 'QR ticket scanned at the gate'),
+        el('section', { class: 'block', 'aria-labelledby': 'details-h' }, [
+          el('h2', { id: 'details-h', text: 'Event details' }),
+          el('div', { class: 'facts' }, [
+            fact('When', start.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), `Starts at ${start.toLocaleString('en-GB', { timeStyle: 'short' })}`),
+            fact('Where', event.venue || event.city, event.venue ? event.city : null),
+            fact('Entry', 'QR ticket', 'Shown on My tickets and scanned at the gate'),
+          ]),
+        ]),
+        el('section', { class: 'block', 'aria-labelledby': 'refund-h' }, [
+          el('h2', { id: 'refund-h', text: 'Refund policy' }),
+          el('ol', { class: 'steps' }, [
+            step('7+ days before', '100% back', 'Cancel any time up to a week out', 'full'),
+            step('2 to 7 days before', '50% back', 'Half is refunded', 'half'),
+            step('Under 2 days', 'No refund', 'The seat is released for others', 'none'),
+          ]),
         ]),
       ]),
       el('aside', { class: 'event-aside', 'aria-label': 'Tickets' }, [
-        el('h2', { text: 'Choose tickets' }),
+        el('div', { class: 'aside-head' }, [
+          el('h2', { text: 'Choose tickets' }),
+          !ended && fromPrice !== null ? el('span', { class: 'from', text: `From ${formatMoney(fromPrice)}` }) : null,
+        ]),
         ended
           ? el('p', { class: 'status', text: 'This event has already started, so tickets are no longer on sale.' })
           : event.tiers.length === 0
             ? el('p', { class: 'status', text: 'No tickets are on sale yet.' })
             : el('ul', { class: 'tier-list' }, event.tiers.map((tier) => tierRow(event, tier))),
-        ended ? null : el('p', { class: 'hint', text: 'Your seats are held for 10 minutes once you book.' }),
+        ended ? null : el('p', { class: 'hold-note', text: 'Your seats are held for 10 minutes once you book.' }),
       ]),
     ]),
     el('section', { id: 'checkout', 'aria-live': 'polite' }),
@@ -105,7 +139,7 @@ function tierActions(event, tier, max) {
 
   if (!user) {
     const next = encodeURIComponent(`/event?id=${event.id}`);
-    return [el('p', {}, [el('a', { href: `/login?next=${next}`, text: 'Log in to book' })])];
+    return [el('a', { class: 'button primary block-btn', href: `/login?next=${next}`, text: 'Log in to book' })];
   }
   if (user.role !== 'attendee') {
     return [el('p', { class: 'meta', text: 'Only attendee accounts can book.' })];
@@ -136,7 +170,28 @@ function tierActions(event, tier, max) {
   const inputId = `qty-${tier.id}`;
   const input = el('input', { id: inputId, name: 'quantity', type: 'number', min: 1, max, value: 1 });
   const button = el('button', { type: 'submit', class: 'primary', text: 'Book' });
-  const form = el('form', { class: 'tier-form' }, [el('label', { for: inputId, text: 'Quantity' }), input, button]);
+  const total = el('span', { class: 'tier-total', 'aria-live': 'polite', text: '' });
+  const showTotal = () => {
+    const q = Number(input.value);
+    total.textContent = Number.isInteger(q) && q >= 1 && q <= max ? `Total ${formatMoney(q * tier.priceCents)}` : '';
+  };
+  const nudge = (by) => {
+    const next = Math.min(max, Math.max(1, (Number(input.value) || 1) + by));
+    input.value = next;
+    showTotal();
+  };
+  input.addEventListener('input', showTotal);
+  showTotal();
+  const stepper = el('div', { class: 'stepper' }, [
+    el('button', { type: 'button', class: 'step-btn', 'aria-label': 'One fewer ticket', text: '−', onclick: () => nudge(-1) }),
+    input,
+    el('button', { type: 'button', class: 'step-btn', 'aria-label': 'One more ticket', text: '+', onclick: () => nudge(1) }),
+  ]);
+  const form = el('form', { class: 'tier-form' }, [
+    el('div', { class: 'qty-row' }, [el('label', { for: inputId, text: 'Quantity' }), stepper]),
+    total,
+    button,
+  ]);
 
   form.addEventListener('submit', async (submitEvent) => {
     submitEvent.preventDefault();

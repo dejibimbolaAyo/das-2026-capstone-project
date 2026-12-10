@@ -153,3 +153,9 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
 - **Rules I was unsure about:** nothing new. The server still sends the ISO time in the message; only the page turns it into local time, so the API output did not change.
   - When I restarted the server and re-seeded, the seed script failed: it used fixed dates in early December 2026, which my new "must be in the future" rule refuses. The 2,000 generated filler events also started on 1 Dec 2026, so 23 of them were already in the past. That is where part of the tester's "23 started events" came from. Both now count from today, and a check of the new database shows 0 events in the past.
 
+
+### Prompt 7: redesign the event page
+
+- **What I asked:** I sent a screenshot of the event page and asked for a more professional design, as a senior designer would do it.
+- **What came back:** a new `public/js/pages/event.js` layout and CSS in `styles.css`: an indigo hero band with a date tile, an "Event details" block, the refund policy as three steps (100%, 50%, none), and a ticket panel that stays in view while scrolling, with a + / − quantity picker and a running total.
+- **What was wrong or needed a check:** the first version said "Doors and scanning from 13:00". Nothing in our data says when doors open, so it was invented; it now says "Starts at 13:00". Nothing changed on the server, only the page, and it is still plain JS and CSS with no inline styles. I ran the Chrome script (32 checks, including booking and paying on this page) and the 391 tests, and all passed. I only looked at the logged-out view in a screenshot, so I still need to look at the logged-in quantity picker myself.
