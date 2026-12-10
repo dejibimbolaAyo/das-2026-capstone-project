@@ -354,7 +354,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       it('two pay requests at the same moment still charge only once', async () => {
         const slowGateway = createMockPaymentGateway({ delayMs: 20 });
         await new Promise((resolve) => server.close(resolve));
-        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway, authSecret: SECRET });
+        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway, authSecret: SECRET, now: clock });
         await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
         baseUrl = `http://127.0.0.1:${server.address().port}`;
 

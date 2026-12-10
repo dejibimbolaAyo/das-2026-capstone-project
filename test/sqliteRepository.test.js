@@ -19,7 +19,7 @@ function services(repository) {
 }
 
 async function publishedTier(events, tier = {}) {
-  const event = await events.createEvent('org-1', { title: 'Lagos Tech Meetup', city: 'Lagos', startsAt: '2026-12-05T17:00:00Z' });
+  const event = await events.createEvent('org-1', { title: 'Lagos Tech Meetup', city: 'Lagos', startsAt: '2030-12-05T17:00:00Z' });
   const added = await events.addTier('org-1', event.id, { name: 'General', priceCents: 500000, capacity: 5, ...tier });
   await events.publishEvent('org-1', event.id);
   return { event, tier: added };
@@ -68,7 +68,7 @@ describe('SQLite repository', () => {
     const repository = createSqliteRepository();
     const { events } = services(repository);
     const title = "Robert'); DROP TABLE events; --";
-    const created = await events.createEvent('org-1', { title, city: 'Lagos', startsAt: '2026-12-05T17:00:00Z' });
+    const created = await events.createEvent('org-1', { title, city: 'Lagos', startsAt: '2030-12-05T17:00:00Z' });
     assert.equal((await repository.findEvent(created.id)).title, title);
     assert.equal(await repository.findEvent("' OR '1'='1"), undefined);
     assert.equal((await repository.listEvents()).length, 1);

@@ -126,3 +126,19 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - The Chrome e2e script I use broke at first: it picked "the first text input" in the event card, which is now the edit form. I scoped it to the add-tier form. After that, 32 steps pass, including editing a tier and an event, a prefilled date, and the empty Bookings panel.
   - I checked this one in the browser too. I made 24 paid bookings, logged in as the organizer and opened Bookings. It showed 20 rows and "48 tickets sold · ₦178,500 · 0 checked in". There were names but no emails. "Show more" added the last 4 rows and then went away. My script tried a 25th booking and it was refused, because the VIP tier only had 10 seats. That was my test data, not a bug. Looking at the phone-sized screenshot I found a real problem: the Amount and Status columns were off the right edge and you had to swipe sideways to see them. I made the table text and padding smaller on small screens and now all the columns fit at 390px. A narrower phone might still need a swipe.
 - **Rules I was unsure about:** whether an organizer may see an attendee's email. The README only says "see bookings for their own events only", so I chose the smaller set (name, reference, tier, quantity, amount, status).
+
+### Prompt 5: fixes from an outside test report
+- **What I asked:** I pasted a black-box test report of the running app and asked Claude to check each finding against the code and then fix items 1 to 4: started events could be booked, events could be created in the past, the cancel message for free tickets gave the wrong reason, and titles had no length limit.
+- **What came back:**
+  - A shared rule in `src/domain/validation.js` for "start date must be in the future" and "has the event started", plus length limits (title 120, city 80, venue 120, tier name 60).
+  - The event service now takes a clock. It rejects past dates on create and on a changed date, and leaves started events out of the public search.
+  - Booking and joining the waitlist return `409 EVENT_STARTED` after the start time.
+  - On the pages: an "Ended" badge with no Book buttons, `maxlength` on the organizer inputs, and a separate cancel message for free tickets.
+  - 14 new tests in `test/eventTiming.test.js`, run on both repositories, and the OpenAPI file was regenerated.
+- **What was wrong (or "nothing"):**
+  - The first test run failed 10 tests. Several tests used the fixed date 5 Dec 2026 and the real clock is now past that, so "must be in the future" rejected them. One API test built its own server without the fake clock. I moved those dates to 2030 and passed the clock in. The code was fine.
+  - I checked that the new test really catches the bug: I took out the started check in `book` and the test failed, then I put it back.
+  - I did not fix everything in the report. Login throttling already exists (30 tries a minute per IP; the tester only tried 25) and "no lockout per account" is written in the security checklist as a known limit. The check-in 429 was seen on a server that had been running since before my latest changes, so I want to retest it on a fresh one. Accepting a waitlist offer for a started event is not blocked; the offer window is short, so I left it.
+  - Checked in Chrome (script-driven) at 390px: the ended event page, the free-ticket cancel message, the maxlength on the form, and the 409 from the API. All passed and I looked at the screenshot of the ended page.
+- **Rules I was unsure about:** the course docs do not say whether past events must be refused, so this is my own business rule. It uses plain functions in `src/domain/`, with no I/O.
+

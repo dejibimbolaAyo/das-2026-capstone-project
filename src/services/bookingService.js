@@ -9,7 +9,7 @@
 import { assertTransition } from '../domain/bookingStateMachine.js';
 import { DomainError } from '../domain/errors.js';
 import { newId, referenceCode } from '../domain/ids.js';
-import { requireQuantity, requireText, soldOutError } from '../domain/validation.js';
+import { hasStarted, requireQuantity, requireText, soldOutError } from '../domain/validation.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { MINUTE } from '../lib/clock.js';
 import { requireActor } from './eventService.js';
@@ -104,6 +104,7 @@ export function createBookingService({
       if (!event || event.status !== 'published') {
         throw new DomainError('INVALID_STATE', 'This event is not open for booking');
       }
+      if (hasStarted(event, now())) throw new DomainError('EVENT_STARTED', 'This event has already started');
 
       // One atomic step decides who gets the seats. No check before it: a check
       // here would read a number that may already be out of date.

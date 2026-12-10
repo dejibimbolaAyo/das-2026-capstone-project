@@ -4,7 +4,14 @@
 import { DomainError } from '../domain/errors.js';
 import { searchEvents, summarizeEvent } from '../domain/eventSearch.js';
 import { newId } from '../domain/ids.js';
-import { requireDate, requireText, requireWholeNumber } from '../domain/validation.js';
+import {
+  MAX_LENGTHS,
+  hasStarted,
+  optionalText,
+  requireFutureDate,
+  requireText,
+  requireWholeNumber,
+} from '../domain/validation.js';
 
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
@@ -23,7 +30,7 @@ function requireObject(input) {
   return input;
 }
 
-export function createEventService({ repository, seatService }) {
+export function createEventService({ repository, seatService, now = () => new Date() }) {
   async function getEvent(eventId) {
     const event = await repository.findEvent(eventId);
     if (!event) throw new DomainError('NOT_FOUND', 'Event not found');
@@ -54,10 +61,10 @@ export function createEventService({ repository, seatService }) {
       const event = {
         id: newId(),
         organizerId,
-        title: requireText(title, 'title'),
-        city: requireText(city, 'city'),
-        venue: venue === undefined ? '' : String(venue).trim(),
-        startsAt: requireDate(startsAt, 'startsAt'),
+        title: requireText(title, 'title', MAX_LENGTHS.title),
+        city: requireText(city, 'city', MAX_LENGTHS.city),
+        venue: optionalText(venue, 'venue', MAX_LENGTHS.venue),
+        startsAt: requireFutureDate(startsAt, 'startsAt', now()),
         status: 'draft',
       };
       return withTiers(await repository.insertEvent(event));
@@ -70,7 +77,7 @@ export function createEventService({ repository, seatService }) {
       const tier = {
         id: newId(),
         eventId,
-        name: requireText(name, 'name'),
+        name: requireText(name, 'name', MAX_LENGTHS.name),
         // Money is ALWAYS whole cents.
         priceCents: requireWholeNumber(priceCents, 'priceCents', 0),
         capacity: requireWholeNumber(capacity, 'capacity', 1),
@@ -87,10 +94,15 @@ export function createEventService({ repository, seatService }) {
       const changes = requireObject(input);
       const event = await getOwnEvent(organizerId, eventId);
       const next = { ...event };
-      if (changes.title !== undefined) next.title = requireText(changes.title, 'title');
-      if (changes.city !== undefined) next.city = requireText(changes.city, 'city');
-      if (changes.venue !== undefined) next.venue = String(changes.venue).trim();
-      if (changes.startsAt !== undefined) next.startsAt = requireDate(changes.startsAt, 'startsAt');
+      if (changes.title !== undefined) next.title = requireText(changes.title, 'title', MAX_LENGTHS.title);
+      if (changes.city !== undefined) next.city = requireText(changes.city, 'city', MAX_LENGTHS.city);
+      if (changes.venue !== undefined) next.venue = optionalText(changes.venue, 'venue', MAX_LENGTHS.venue);
+      if (changes.startsAt !== undefined) {
+        // Only a CHANGED date has to be in the future, so an organizer can still
+        // fix the title of an event that has already happened.
+        const sameInstant = new Date(changes.startsAt).getTime() === new Date(event.startsAt).getTime();
+        next.startsAt = sameInstant ? event.startsAt : requireFutureDate(changes.startsAt, 'startsAt', now());
+      }
       return withTiers(await repository.updateEvent(next));
     },
 
@@ -104,7 +116,7 @@ export function createEventService({ repository, seatService }) {
       const tier = await repository.findTier(tierId);
       if (!tier || tier.eventId !== eventId) throw new DomainError('NOT_FOUND', 'Ticket tier not found');
       const next = {
-        name: changes.name === undefined ? tier.name : requireText(changes.name, 'name'),
+        name: changes.name === undefined ? tier.name : requireText(changes.name, 'name', MAX_LENGTHS.name),
         priceCents: changes.priceCents === undefined ? tier.priceCents : requireWholeNumber(changes.priceCents, 'priceCents', 0),
         capacity: changes.capacity === undefined ? tier.capacity : requireWholeNumber(changes.capacity, 'capacity', 1),
       };
@@ -177,7 +189,11 @@ export function createEventService({ repository, seatService }) {
     },
 
     async searchPublishedEvents(criteria = {}, sortBy = 'date') {
-      const published = (await repository.listEvents()).filter((event) => event.status === 'published');
+      // Public search: published events that have not started yet.
+      const current = now();
+      const published = (await repository.listEvents()).filter(
+        (event) => event.status === 'published' && !hasStarted(event, current),
+      );
       const summaries = await Promise.all(
         published.map(async (event) => summarizeEvent(event, await repository.listTiersForEvent(event.id))),
       );

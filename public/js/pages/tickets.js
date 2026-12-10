@@ -52,7 +52,9 @@ function cancelBlock(booking) {
           ? 'Cancel this unpaid booking? Your seats are released.'
           : preview.refundCents > 0
             ? `Cancelling refunds ${formatMoney(preview.refundCents)} (${preview.percent}% of ${formatMoney(preview.amountCents)}).`
-            : 'Cancelling now gives no refund, because the event is less than 2 days away.';
+            : preview.percent > 0
+              ? 'This ticket was free, so there is nothing to refund. Cancelling gives the seat back.'
+              : 'Cancelling now gives no refund, because the event is less than 2 days away.';
       const confirm = el('button', {
         type: 'button',
         class: 'danger',

@@ -47,7 +47,7 @@ export function createTicketingServer({
   offerMinutes = OFFER_MINUTES,
 } = {}) {
   const seatService = createSeatService({ repository, offerMinutes, now });
-  const eventService = createEventService({ repository, seatService });
+  const eventService = createEventService({ repository, seatService, now });
   const bookingService = createBookingService({ repository, paymentGateway, seatService, holdMinutes, now });
   const waitlistService = createWaitlistService({ repository, seatService, bookingService, now });
   const authService = createAuthService({ repository, authSecret });

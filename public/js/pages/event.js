@@ -39,11 +39,12 @@ async function showEvent(notice) {
   }
   document.title = `${event.title} | Gatepass`;
   clear(page);
+  const ended = new Date(event.startsAt).getTime() <= Date.now(); // the server refuses bookings then too
   const fact = (label, value) => el('div', { class: 'fact' }, [el('span', { class: 'fact-label', text: label }), el('b', { text: value })]);
   page.append(
     el('a', { class: 'back-link', href: '/', text: '← All events' }),
     el('div', { class: 'event-head' }, [
-      el('div', {}, [seatsPill(event.seatsLeft)]),
+      el('div', {}, [ended ? el('span', { class: 'pill pill-grey', text: 'Ended' }) : seatsPill(event.seatsLeft)]),
       el('h1', { text: event.title }),
       el('p', { class: 'meta', text: `${formatDate(event.startsAt)} · ${[event.venue, event.city].filter(Boolean).join(', ')}` }),
     ]),
@@ -59,10 +60,12 @@ async function showEvent(notice) {
       ]),
       el('aside', { class: 'event-aside', 'aria-label': 'Tickets' }, [
         el('h2', { text: 'Choose tickets' }),
-        event.tiers.length === 0
-          ? el('p', { class: 'status', text: 'No tickets are on sale yet.' })
-          : el('ul', { class: 'tier-list' }, event.tiers.map((tier) => tierRow(event, tier))),
-        el('p', { class: 'hint', text: 'Your seats are held for 10 minutes once you book.' }),
+        ended
+          ? el('p', { class: 'status', text: 'This event has already started, so tickets are no longer on sale.' })
+          : event.tiers.length === 0
+            ? el('p', { class: 'status', text: 'No tickets are on sale yet.' })
+            : el('ul', { class: 'tier-list' }, event.tiers.map((tier) => tierRow(event, tier))),
+        ended ? null : el('p', { class: 'hint', text: 'Your seats are held for 10 minutes once you book.' }),
       ]),
     ]),
     el('section', { id: 'checkout', 'aria-live': 'polite' }),

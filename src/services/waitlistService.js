@@ -3,7 +3,7 @@
 
 import { DomainError } from '../domain/errors.js';
 import { newId } from '../domain/ids.js';
-import { requireQuantity, requireText } from '../domain/validation.js';
+import { hasStarted, requireQuantity, requireText } from '../domain/validation.js';
 import { requireActor } from './eventService.js';
 
 const isUniqueError = (error) => /UNIQUE constraint failed/.test(String(error?.message));
@@ -21,6 +21,7 @@ export function createWaitlistService({ repository, seatService, bookingService,
       if (!event || event.status !== 'published') {
         throw new DomainError('INVALID_STATE', 'This event is not open for booking');
       }
+      if (hasStarted(event, now())) throw new DomainError('EVENT_STARTED', 'This event has already started');
       // The waitlist is only for tiers with too few seats for this request.
       if (tier.capacity - tier.sold >= quantity) {
         throw new DomainError('NOT_SOLD_OUT', 'There are seats left. Book them instead of waiting.');

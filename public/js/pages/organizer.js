@@ -29,9 +29,9 @@ function buildNewEventForm() {
   newEventForm.append(
     el('h2', { id: 'new-event-title', text: 'New event' }),
     el('div', { class: 'form-grid' }, [
-      field('title', 'Event name', { type: 'text', required: true }),
-      field('city', 'City', { type: 'text', required: true }),
-      field('venue', 'Venue', { type: 'text' }),
+      field('title', 'Event name', { type: 'text', required: true, maxlength: 120 }),
+      field('city', 'City', { type: 'text', required: true, maxlength: 80 }),
+      field('venue', 'Venue', { type: 'text', maxlength: 120 }),
       field('startsAt', 'Date and time', { type: 'datetime-local', required: true }),
     ]),
     button,
@@ -69,9 +69,9 @@ function editEventForm(event) {
   const error = message('error');
   const button = el('button', { type: 'submit', class: 'primary', text: 'Save changes' });
   const form = el('form', { class: 'inline-form', 'aria-label': `Edit ${event.title}` }, [
-    field(`edit-title-${event.id}`, 'Event name', { type: 'text', required: true, value: event.title }),
-    field(`edit-city-${event.id}`, 'City', { type: 'text', required: true, value: event.city }),
-    field(`edit-venue-${event.id}`, 'Venue', { type: 'text', value: event.venue }),
+    field(`edit-title-${event.id}`, 'Event name', { type: 'text', required: true, maxlength: 120, value: event.title }),
+    field(`edit-city-${event.id}`, 'City', { type: 'text', required: true, maxlength: 80, value: event.city }),
+    field(`edit-venue-${event.id}`, 'Venue', { type: 'text', maxlength: 120, value: event.venue }),
     field(`edit-starts-${event.id}`, 'Date and time', { type: 'datetime-local', required: true, value: toLocalInput(event.startsAt) }),
     button,
     error,
@@ -93,7 +93,7 @@ function editTierForm(event, tier) {
   const button = el('button', { type: 'submit', text: 'Save tier' });
   const id = `${event.id}-${tier.id}`;
   const form = el('form', { class: 'inline-form', 'aria-label': `Edit the ${tier.name} tier` }, [
-    field(`edit-tier-name-${id}`, 'Tier name', { type: 'text', required: true, value: tier.name }),
+    field(`edit-tier-name-${id}`, 'Tier name', { type: 'text', required: true, maxlength: 60, value: tier.name }),
     field(`edit-tier-price-${id}`, 'Price (₦)', { type: 'text', inputmode: 'decimal', required: true, value: centsToNaira(tier.priceCents) }),
     // Never below what is already sold or held: the server enforces it too.
     field(`edit-tier-seats-${id}`, `Seats (${tier.sold} sold)`, { type: 'number', min: Math.max(1, tier.sold), required: true, value: tier.capacity }),
@@ -177,7 +177,7 @@ function tierForm(event) {
   const error = message('error');
   const button = el('button', { type: 'submit', text: 'Add tier' });
   const form = el('form', { class: 'inline-form', 'aria-label': `Add a ticket tier to ${event.title}` }, [
-    field(`tier-name-${event.id}`, 'Tier name', { type: 'text', required: true }),
+    field(`tier-name-${event.id}`, 'Tier name', { type: 'text', required: true, maxlength: 60 }),
     field(`tier-price-${event.id}`, 'Price (₦)', { type: 'text', inputmode: 'decimal', required: true }),
     field(`tier-seats-${event.id}`, 'Seats', { type: 'number', min: 1, required: true }),
     button,
