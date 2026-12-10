@@ -142,3 +142,13 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - Checked in Chrome (script-driven) at 390px: the ended event page, the free-ticket cancel message, the maxlength on the form, and the 409 from the API. All passed and I looked at the screenshot of the ended page.
 - **Rules I was unsure about:** the course docs do not say whether past events must be refused, so this is my own business rule. It uses plain functions in `src/domain/`, with no I/O.
 
+### Prompt 6: the small items from the test report rerun
+- **What I asked:** I pasted a second test report and asked Claude to do items 4 to 9: keep the search in the URL, show the year on cards from another year, refresh the seat count after booking, drop the stray comma when an event has no venue, show the check-in "already scanned" time in local time, and add `Retry-After` to a 429.
+- **What came back:** changes in `home.js`, `event.js`, `tickets.js`, `checkin.js`, `rateLimit.js` and `app.js`, two new test assertions for `Retry-After`, a README line, and a Chrome run with 12 checks for items 4 to 8.
+- **What was wrong (or "nothing"):**
+  - The second report said items 1 to 3 were still open. They were not: the server on port 3000 had been started before those fixes were committed, and Node does not reload server code. The pages looked fixed only because they are plain files read on every request. A fresh server passed. I restarted nothing myself; restart is the fix.
+  - The report also said the login limit was "fixed", but nothing changed there. The tester had simply sent more than the 30 tries a minute that were always allowed.
+  - For the URL filters I had to guard against junk like `?sort=bogus&page=zzz`; without the guard the sort box can end up empty. The Chrome run checks that case.
+  - For the seat count I refresh the tier list from the server after booking instead of subtracting in the browser, so the number is always the server's.
+- **Rules I was unsure about:** nothing new. The server still sends the ISO time in the message; only the page turns it into local time, so the API output did not change.
+

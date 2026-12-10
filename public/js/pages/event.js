@@ -44,7 +44,7 @@ async function showEvent(notice) {
   page.append(
     el('a', { class: 'back-link', href: '/', text: '← All events' }),
     el('div', { class: 'event-head' }, [
-      el('div', {}, [ended ? el('span', { class: 'pill pill-grey', text: 'Ended' }) : seatsPill(event.seatsLeft)]),
+      el('div', { id: 'seats-pill' }, [ended ? el('span', { class: 'pill pill-grey', text: 'Ended' }) : seatsPill(event.seatsLeft)]),
       el('h1', { text: event.title }),
       el('p', { class: 'meta', text: `${formatDate(event.startsAt)} · ${[event.venue, event.city].filter(Boolean).join(', ')}` }),
     ]),
@@ -82,6 +82,19 @@ async function resumeCheckout(event) {
     if (booking.status === 'pending' && tier) showCheckout(event, tier, booking);
   } catch (error) {
     document.querySelector('#notice').textContent = `Could not open that booking: ${error.message}`;
+  }
+}
+
+// Re-read the event so the "N left" badges match what the booking just changed.
+async function refreshSeats() {
+  try {
+    const fresh = await api.getEvent(eventId);
+    const tiers = document.querySelector('.tier-list');
+    const pill = document.querySelector('#seats-pill');
+    if (tiers) tiers.replaceChildren(...fresh.tiers.map((tier) => tierRow(fresh, tier)));
+    if (pill) pill.replaceChildren(seatsPill(fresh.seatsLeft));
+  } catch {
+    // Leave the page as it is; the next full load shows the real numbers.
   }
 }
 
@@ -136,7 +149,9 @@ function tierActions(event, tier, max) {
     message.textContent = '';
     button.disabled = true;
     try {
-      showCheckout(event, tier, await api.createBooking({ tierId: tier.id, quantity }));
+      const booking = await api.createBooking({ tierId: tier.id, quantity });
+      showCheckout(event, tier, booking);
+      refreshSeats(); // the seats just held are no longer "left"
     } catch (error) {
       if (error.code === 'SOLD_OUT') {
         // The page was out of date. Reload so it shows the real numbers.

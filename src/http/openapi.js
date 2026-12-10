@@ -484,7 +484,7 @@ export const openApiDocument = {
           404: errors.notFound,
           409: errorResponse('For another event, already scanned (the message says when), or the booking was cancelled or refunded.', ['WRONG_EVENT', 'ALREADY_USED', 'TICKET_VOID']),
           422: errorResponse('The code was edited or made up.', ['INVALID_TICKET']),
-          429: errorResponse('Too many attempts from this IP address.', ['RATE_LIMITED']),
+          429: errorResponse('Too many attempts from this IP address. The Retry-After header says how many seconds to wait.', ['RATE_LIMITED']),
         },
       },
     },

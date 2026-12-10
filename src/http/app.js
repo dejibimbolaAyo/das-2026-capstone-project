@@ -54,13 +54,13 @@ const STATUS_BY_CODE = {
   TIER_BELOW_SOLD: 409,
 };
 
-function sendJson(response, status, body) {
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+function sendJson(response, status, body, extraHeaders = {}) {
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...extraHeaders });
   response.end(JSON.stringify(body));
 }
 
-function sendError(response, status, code, message) {
-  sendJson(response, status, { error: { code, message } });
+function sendError(response, status, code, message, extraHeaders) {
+  sendJson(response, status, { error: { code, message } }, extraHeaders);
 }
 
 async function readJsonBody(request) {
@@ -166,7 +166,9 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
         return;
       }
       if (error instanceof DomainError) {
-        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message);
+        // A refused (rate-limited) caller is told how long to wait, in the standard header.
+        const wait = error.code === 'RATE_LIMITED' ? { 'retry-after': String(error.details.retryAfterSeconds ?? 1) } : undefined;
+        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message, wait);
         return;
       }
       sendError(response, 500, 'INTERNAL_ERROR', 'An unexpected error occurred');

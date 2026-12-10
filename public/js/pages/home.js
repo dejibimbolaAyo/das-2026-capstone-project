@@ -11,6 +11,33 @@ const status = document.querySelector('#status');
 const pager = document.querySelector('#pager');
 let offset = 0;
 
+// The search lives in the address bar (?q=...&city=...&maxPrice=...&sort=...&page=2),
+// so a result can be bookmarked or sent to someone.
+const FIELDS = ['q', 'city', 'maxPrice', 'sort'];
+function readUrl() {
+  const params = new URLSearchParams(location.search);
+  for (const name of FIELDS) {
+    const field = form.elements[name];
+    const value = params.get(name);
+    if (field && value !== null) field.value = value;
+    // An unknown sort value leaves the select empty; fall back to its first option.
+    if (field && name === 'sort' && field.value !== value && field.selectedIndex === -1) field.selectedIndex = 0;
+  }
+  const page = Number.parseInt(params.get('page') ?? '1', 10);
+  offset = Number.isInteger(page) && page > 1 ? (page - 1) * PAGE_SIZE : 0;
+}
+function writeUrl() {
+  const params = new URLSearchParams();
+  const data = new FormData(form);
+  for (const name of FIELDS) {
+    const value = String(data.get(name) ?? '').trim();
+    if (value !== '' && !(name === 'sort' && form.elements.sort.selectedIndex === 0)) params.set(name, value);
+  }
+  if (offset > 0) params.set('page', String(offset / PAGE_SIZE + 1));
+  const query = params.toString();
+  history.replaceState(null, '', query ? `?${query}` : location.pathname);
+}
+
 function readFilters() {
   const data = new FormData(form);
   const maxNaira = data.get('maxPrice');
@@ -36,7 +63,9 @@ function seatsPill(left) {
 
 function card(event) {
   const date = new Date(event.startsAt);
-  const when = date.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  // Add the year when the event is not in the current year, so "2 Dec" is not ambiguous.
+  const otherYear = date.getFullYear() !== new Date().getFullYear();
+  const when = date.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(otherYear ? { year: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' });
   return el('li', { class: 'card' }, [
     el('a', { class: 'card-link', href: `/event?id=${encodeURIComponent(event.id)}` }, [
       el('div', { class: `card-cover ${tintFor(event.id)}`, 'aria-hidden': 'true' }, [
@@ -78,6 +107,7 @@ function renderPager(total, limit) {
 }
 
 async function load() {
+  writeUrl();
   status.textContent = 'Loading events…';
   clear(list);
   clear(pager);
@@ -101,4 +131,5 @@ form.addEventListener('submit', (event) => {
   load();
 });
 
+readUrl();
 load();

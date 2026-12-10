@@ -45,7 +45,9 @@ function buildForm(events) {
     } catch (error) {
       result.className = 'result bad';
       // ALREADY_USED and TICKET_VOID messages from the server say when / why.
-      result.textContent = REJECTIONS[error.code] ?? error.message;
+      const text = REJECTIONS[error.code] ?? error.message;
+      // "already scanned at 2026-12-10T03:10:33.039Z" -> the same moment in local time.
+      result.textContent = text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/, (iso) => formatDate(iso));
     }
     button.disabled = false;
     code.focus();

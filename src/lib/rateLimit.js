@@ -26,7 +26,7 @@ export function createRateLimiter({ max, windowMs, now = Date.now }) {
 
     if (window.count > max) {
       const retryAfterSeconds = Math.max(1, Math.ceil((window.resetAt - time) / 1000));
-      throw new DomainError('RATE_LIMITED', `Too many attempts. Try again in ${retryAfterSeconds} seconds.`);
+      throw new DomainError('RATE_LIMITED', `Too many attempts. Try again in ${retryAfterSeconds} seconds.`, { retryAfterSeconds });
     }
   };
 }

@@ -57,6 +57,7 @@ describe('rate limiter', () => {
     const attempt = createRateLimiter({ max: 3, windowMs: 1000, now: () => time });
     for (let i = 0; i < 3; i += 1) attempt('1.2.3.4');
     assert.throws(() => attempt('1.2.3.4'), expectCode('RATE_LIMITED'));
+    assert.throws(() => attempt('1.2.3.4'), (error) => error.details.retryAfterSeconds === 1);
     attempt('5.6.7.8'); // another address has its own count
     time = 1000;
     attempt('1.2.3.4');
@@ -274,6 +275,21 @@ for (const [name, makeRepository] of Object.entries({ memory: createMemoryReposi
       const blocked = await call('POST', '/api/auth/login', { body: { email: 'nobody@example.com', password: 'password-123' } });
       assert.equal(blocked.status, 429);
       assert.equal(blocked.body.error.code, 'RATE_LIMITED');
+    });
+
+    it('tells a rate-limited caller how long to wait, in the Retry-After header', async () => {
+      await start({ loginLimit: 1 });
+      const send = () => fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'nobody@example.com', password: 'password-123' }),
+      });
+      await send();
+      const blocked = await send();
+      assert.equal(blocked.status, 429);
+      const wait = Number(blocked.headers.get('retry-after'));
+      assert.ok(Number.isInteger(wait) && wait >= 1 && wait <= 60, `Retry-After was ${blocked.headers.get('retry-after')}`);
+      assert.equal((await blocked.json()).error.code, 'RATE_LIMITED');
     });
 
     it('limits check-in attempts per IP address with 429', async () => {
