@@ -9,6 +9,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    env:
+      TOKEN_SECRET: "ci-only-login-secret-for-automated-tests-12345"
+      TICKET_TOKEN_SECRET: "ci-only-ticket-secret-for-automated-tests-67890"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,6 +21,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Prepare SQLite database directory
+        run: mkdir -p data
 
       - name: Run tests
         run: npm test
