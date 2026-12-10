@@ -1,0 +1,42 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff Check-in | Event Ticketing</title>
+  <link rel="stylesheet" href="./css/styles.css">
+  <script type="module" src="./js/pages/checkin.js"></script>
+</head>
+<body>
+  <main class="container dashboard-section">
+    <h1>Staff Ticket Check-in</h1>
+    <p>Enter the event ID and paste the attendee's ticket code.</p>
+
+    <form id="checkin-form">
+      <label for="event-id">Event ID</label>
+      <input
+        id="event-id"
+        type="text"
+        required
+        placeholder="Enter the event ID"
+      >
+
+      <label for="ticket-token">Ticket code</label>
+      <textarea
+        id="ticket-token"
+        rows="4"
+        required
+        placeholder="Paste the ticket code here"
+      ></textarea>
+
+      <button type="submit" id="checkin-button">
+        Check in ticket
+      </button>
+    </form>
+
+    <p id="checkin-message" role="status"></p>
+    <a href="./index.html">Back to events</a>
+  </main>
+</body>
+</html>

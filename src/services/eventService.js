@@ -1,3 +1,6 @@
+
+import { DomainError } from '../domain/errors.js';
+
 import {
   createStore,
   createEvent as createDomainEvent,
@@ -24,14 +27,19 @@ export async function createEvent(repository, input, userId) {
 }
 
 // Add a ticket tier to an event
-export async function addTier(repository, eventId, input) {
+export async function addTier(repository, eventId, input, userId) {
   const event = await repository.getEventById(eventId);
 
-  const store = createStore();
-
-  if (event) {
-    store.events.set(eventId, event);
+  if (!event) {
+    throw new DomainError('NOT_FOUND', 'Event not found');
   }
+
+  if (event.organizerId !== userId) {
+    throw new DomainError('FORBIDDEN', 'You cannot edit this event');
+  }
+
+  const store = createStore();
+  store.events.set(eventId, event);
 
   const existingTiers = await repository.listTiersByEventId(eventId);
 
@@ -48,14 +56,19 @@ export async function addTier(repository, eventId, input) {
 }
 
 // Publish an event
-export async function publishEvent(repository, eventId) {
+export async function publishEvent(repository, eventId, userId) {
   const event = await repository.getEventById(eventId);
 
-  const store = createStore();
-
-  if (event) {
-    store.events.set(eventId, event);
+  if (!event) {
+    throw new DomainError('NOT_FOUND', 'Event not found');
   }
+
+  if (event.organizerId !== userId) {
+    throw new DomainError('FORBIDDEN', 'You cannot publish this event');
+  }
+
+  const store = createStore();
+  store.events.set(eventId, event);
 
   const updatedEvent = publishDomainEvent(store, eventId);
 
@@ -63,14 +76,19 @@ export async function publishEvent(repository, eventId) {
 }
 
 // Unpublish an event
-export async function unpublishEvent(repository, eventId) {
+export async function unpublishEvent(repository, eventId, userId) {
   const event = await repository.getEventById(eventId);
 
-  const store = createStore();
-
-  if (event) {
-    store.events.set(eventId, event);
+  if (!event) {
+    throw new DomainError('NOT_FOUND', 'Event not found');
   }
+
+  if (event.organizerId !== userId) {
+    throw new DomainError('FORBIDDEN', 'You cannot unpublish this event');
+  }
+
+  const store = createStore();
+  store.events.set(eventId, event);
 
   const updatedEvent = unpublishDomainEvent(store, eventId);
 

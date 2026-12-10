@@ -1,0 +1,77 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login | Event Ticketing</title>
+  <link rel="stylesheet" href="./css/styles.css">
+  <script type="module" src="./js/pages/login.js"></script>
+</head>
+<body>
+  
+<header class="site-header">
+  <nav class="container navigation" aria-label="Main navigation">
+    <a class="logo" href="./index.html">
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none">
+          <path d="M10 13H38V19C34.5 19 34.5 29 38 29V35H10V29C13.5 29 13.5 19 10 19V13Z" fill="currentColor"/>
+          <path d="M24 16V32" stroke="white" stroke-width="2" stroke-dasharray="3 3"/>
+          <path d="M17 24L21 28L29 20" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="logo-text">Event<span>Ticketing</span></span>
+    </a>
+    <div class="nav-links">
+      <a href="./index.html" class="nav-link">Discover Events</a>
+      <a href="./tickets.html" class="nav-link">My Tickets</a>
+      <a href="./organizer.html" class="nav-link">Organizer</a>
+    </div>
+    <a href="./login.html" class="nav-login" aria-current="page">Login / Sign up</a>
+  </nav>
+</header>
+
+
+  <main class="container">
+    <section class="dashboard-section">
+      <h1>Welcome</h1>
+      <p>Sign in or create an account to continue.</p>
+
+      <div class="form-card">
+        <h2>Sign in</h2>
+        <form id="login-form">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" required>
+
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" required>
+
+          <button type="submit">Sign in</button>
+        </form>
+      </div>
+
+      <div class="form-card">
+        <h2>Create an account</h2>
+        <form id="signup-form">
+          <label for="signup-email">Email</label>
+          <input id="signup-email" type="email" required>
+
+          <label for="signup-password">Password</label>
+          <input id="signup-password" type="password" minlength="8" required>
+
+          <label for="signup-role">Account type</label>
+          <select id="signup-role" required>
+            <option value="attendee">Attendee</option>
+            <option value="organizer">Organizer</option>
+            <option value="staff">Staff</option>
+          </select>
+
+          <button type="submit">Create account</button>
+        </form>
+      </div>
+
+      <p id="auth-message" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

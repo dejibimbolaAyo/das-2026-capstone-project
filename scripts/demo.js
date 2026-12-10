@@ -1,5 +1,3 @@
-// Run with: npm run demo
-// A guided tour of the Build 1 domain logic in the terminal.
 
 import {
   createStore,

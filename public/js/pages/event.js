@@ -1,223 +1,175 @@
-
-import { getEvent, createBooking, pay } from '../api.js';
-import { el, formatPrice} from '../ui.js';
+﻿import { getEvent, createBooking, pay } from '../api.js';
+import { el, formatPrice } from '../ui.js';
+import { getUser } from '../session.js';
+import { renderTicketQR } from '../qr.js';
 
 const eventMessage = document.querySelector('#event-message');
 const eventInformation = document.querySelector('#event-information');
 const ticketTiers = document.querySelector('#ticket-tiers');
 const checkoutSection = document.querySelector('#checkout-section');
 const bookingSummary = document.querySelector('#booking-summary');
-const countdown = document.querySelector('#countdown');
 const paymentForm = document.querySelector('#payment-form');
 const paymentMessage = document.querySelector('#payment-message');
 const payButton = document.querySelector('#pay-button');
+const ticketQRSection = document.querySelector('#ticket-qr-section');
+const ticketQR = document.querySelector('#ticket-qr');
+
+let currentBooking = null;
 
 const eventId = new URLSearchParams(window.location.search).get('id');
 
-let selectedTier = null;
-let selectedQuantity = 1;
-let currentBooking = null;
-let countdownInterval = null;
-
-// Display event information
-function displayEvent(event) {
-  eventInformation.replaceChildren(
-    el('h1', { text: event.title }),
-    el('p', { text: event.description }),
-    el('p', { text: `City: ${event.city}` }),
-    el('p', { text: `Venue: ${event.venue}` }),
-    el('p', {
-      text: `Date: ${new Date(event.startsAt).toLocaleString('en-NG')}`
-    })
-  );
+if (!eventId) {
+  eventMessage.textContent = 'No event was selected.';
+} else {
+  loadEvent();
 }
 
-// Display ticket tiers
-function displayTicketTiers(event) {
-  ticketTiers.replaceChildren();
-
-  event.tiers.forEach(tier => {
-    const availableSeats = tier.capacity - tier.sold;
-    const soldOut = availableSeats === 0;
-
-    const quantityInput = el('input', {
-      type: 'number',
-      min: 1,
-      max: Math.min(10, availableSeats),
-      value: 1,
-      disabled: soldOut,
-      id: `quantity-${tier.id}`
-    });
-
-    const quantityLabel = el('label', {
-      htmlFor: quantityInput.id,
-      text: 'Quantity'
-    });
-
-    const bookButton = el('button', {
-      type: 'button',
-      text: soldOut ? 'Sold out' : 'Book tickets',
-      disabled: soldOut
-    });
-
-    bookButton.addEventListener('click', async () => {
-      const quantity = Number(quantityInput.value);
-
-      if (
-        !Number.isInteger(quantity) ||
-        quantity < 1 ||
-        quantity > 10 ||
-        quantity > availableSeats
-      ) {
-        paymentMessage.textContent =
-          `Choose between 1 and ${Math.min(10, availableSeats)} tickets.`;
-        return;
-      }
-
-      selectedTier = tier;
-      selectedQuantity = quantity;
-
-      await startBooking();
-    });
-
-    const tierCard = el('article', {
-      className: 'ticket-card'
-    }, [
-      el('h3', { text: tier.name }),
-      el('p', { text: `Price: ${formatPrice(tier.priceCents)}` }),
-      el('p', {
-        text: soldOut
-          ? 'Sold out'
-          : `${availableSeats} ticket(s) available`
-      }),
-      quantityLabel,
-      quantityInput,
-      bookButton
-    ]);
-
-    ticketTiers.appendChild(tierCard);
-  });
-}
-
-// Create a booking
-async function startBooking() {
-  try {
-    paymentMessage.textContent = 'Creating your booking...';
-
-    currentBooking = await createBooking(
-      selectedTier.id,
-      selectedQuantity
-    );
-
-    bookingSummary.replaceChildren(
-      el('p', { text: `Ticket: ${selectedTier.name}` }),
-      el('p', { text: `Quantity: ${selectedQuantity}` }),
-      el('p', {
-        text: `Total: ${formatPrice(currentBooking.totalCents)}`
-      }),
-      el('p', { text: `Booking reference: ${currentBooking.reference}` })
-    );
-
-    checkoutSection.hidden = false;
-    paymentForm.reset();
-    paymentMessage.textContent = '';
-    payButton.disabled = false;
-
-    startCountdown();
-    window.scrollTo({
-      top: checkoutSection.offsetTop,
-      behavior: 'smooth'
-    });
-  } catch (error) {
-    paymentMessage.textContent = error.message;
-  }
-}
-
-// Start the 10-minute countdown
-function startCountdown() {
-  clearInterval(countdownInterval);
-
-  updateCountdown();
-
-  countdownInterval = setInterval(updateCountdown, 1000);
-}
-
-// Update the countdown display
-function updateCountdown() {
-  const remaining = currentBooking.expiresAt - Date.now();
-
-  if (remaining <= 0) {
-    clearInterval(countdownInterval);
-    countdown.textContent = 'Your booking has expired. Please book again.';
-    payButton.disabled = true;
-    paymentMessage.textContent = 'Booking expired.';
-    return;
-  }
-
-  const minutes = Math.floor(remaining / 60000);
-  const seconds = Math.floor((remaining % 60000) / 1000);
-
-  countdown.textContent =
-    `Time remaining: ${minutes}:${String(seconds).padStart(2, '0')}`;
-}
-
-// Handle payment submission
-paymentForm.addEventListener('submit', async event => {
-  event.preventDefault();
-
-  if (!currentBooking) {
-    paymentMessage.textContent = 'Please create a booking first.';
-    return;
-  }
-
-  const cardNumber = document.querySelector('#card-number').value.trim();
-
-  if (!cardNumber) {
-    paymentMessage.textContent = 'Enter a mock card number.';
-    return;
-  }
-
-  try {
-    payButton.disabled = true;
-    paymentMessage.textContent = 'Processing payment...';
-
-    const paidBooking = await pay(
-      currentBooking.reference,
-      cardNumber
-    );
-
-    clearInterval(countdownInterval);
-
-    paymentMessage.textContent =
-      `Payment successful! Booking ${paidBooking.reference} is confirmed.`;
-
-    countdown.textContent = 'Booking confirmed.';
-  } catch (error) {
-    paymentMessage.textContent = error.message;
-
-    if (Date.now() < currentBooking.expiresAt) {
-      payButton.disabled = false;
-    }
-  }
-});
-
-// Load the selected event
 async function loadEvent() {
-  if (!eventId) {
-    eventMessage.textContent = 'No event was selected.';
-    return;
-  }
-
   try {
-    const event = await getEvent(eventId);
+    eventMessage.textContent = 'Loading event...';
 
-    displayEvent(event);
-    displayTicketTiers(event);
+    const result = await getEvent(eventId);
+    const event = result.event ?? result;
 
     eventMessage.textContent = '';
+    document.title = `${event.title} | Event Ticketing`;
+
+    eventInformation.replaceChildren(
+      el('h1', { text: event.title }),
+      el('p', { text: event.description ?? '' }),
+      el('p', { text: `City: ${event.city}` }),
+      el('p', { text: `Venue: ${event.venue}` }),
+      el('p', {
+        text: `Date: ${new Date(event.startsAt).toLocaleString()}`,
+      })
+    );
+
+    displayTicketTiers(event.tiers ?? []);
   } catch (error) {
     eventMessage.textContent = error.message;
   }
 }
 
-loadEvent();
+function displayTicketTiers(tiers) {
+  ticketTiers.replaceChildren();
+
+  if (tiers.length === 0) {
+    ticketTiers.textContent = 'No tickets are available for this event.';
+    return;
+  }
+
+  for (const tier of tiers) {
+    const remaining = Math.max(
+      0,
+      Number(tier.capacity) - Number(tier.sold ?? 0)
+    );
+
+    const card = el('article', { className: 'event-card' }, [
+      el('h3', { text: tier.name }),
+      el('p', { text: formatPrice(tier.priceCents) }),
+      el('p', { text: `${remaining} seats remaining` }),
+    ]);
+
+    const quantityInput = el('input', {
+      type: 'number',
+      min: '1',
+      max: String(remaining),
+      value: '1',
+      disabled: remaining === 0,
+    });
+
+    const button = el('button', {
+      type: 'button',
+      text: remaining > 0 ? 'Book tickets' : 'Sold out',
+      disabled: remaining === 0,
+    });
+
+    button.addEventListener('click', async () => {
+      if (!getUser()) {
+        window.location.href = './login.html';
+        return;
+      }
+
+      const quantity = Number(quantityInput.value);
+
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > remaining) {
+        eventMessage.textContent = 'Please enter a valid ticket quantity.';
+        return;
+      }
+
+      button.disabled = true;
+      eventMessage.textContent = 'Creating your booking...';
+
+      try {
+        const result = await createBooking(tier.id, quantity);
+        currentBooking = result.booking ?? result;
+
+        displayBooking(currentBooking);
+        eventMessage.textContent = 'Your booking has been created.';
+      } catch (error) {
+        eventMessage.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    card.append(quantityInput, button);
+    ticketTiers.appendChild(card);
+  }
+}
+
+function displayBooking(booking) {
+  checkoutSection.hidden = false;
+
+  bookingSummary.replaceChildren(
+    el('p', { text: `Booking reference: ${booking.reference}` }),
+    el('p', { text: `Quantity: ${booking.quantity}` }),
+    el('p', { text: `Total: ${formatPrice(booking.amountCents)}` }),
+    el('p', { text: `Status: ${booking.status}` })
+  );
+
+  const isPaid = booking.status === 'paid' && booking.ticketToken;
+
+  ticketQRSection.hidden = !isPaid;
+
+  if (isPaid) {
+    renderTicketQR(booking.ticketToken, ticketQR);
+  } else {
+    ticketQR.replaceChildren();
+  }
+
+  paymentForm.hidden = booking.status !== 'pending';
+  paymentMessage.textContent = '';
+}
+
+paymentForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  if (!currentBooking || currentBooking.status !== 'pending') {
+    paymentMessage.textContent = 'There is no pending booking to pay for.';
+    return;
+  }
+
+  const cardNumber = document.querySelector('#card-number').value.trim();
+
+  payButton.disabled = true;
+  paymentMessage.textContent = 'Processing demo payment...';
+
+  try {
+    const result = await pay(currentBooking.reference, cardNumber);
+    currentBooking = result.booking ?? result;
+
+    displayBooking(currentBooking);
+
+    if (currentBooking.status === 'paid') {
+      paymentMessage.textContent = 'Payment successful! Your ticket is confirmed.';
+      paymentForm.reset();
+    } else {
+      paymentMessage.textContent = 'Payment was not completed.';
+    }
+  } catch (error) {
+    paymentMessage.textContent = error.message;
+  } finally {
+    payButton.disabled = false;
+  }
+});

@@ -1,150 +1,157 @@
 
-import test, { afterEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
   listEvents,
-  listCities,
   getEvent,
+  signup,
+  login,
   createBooking,
-  pay
+  pay,
+  listMyBookings,
 } from '../public/js/api.js';
 
-import { mockEvents } from '../public/js/mockData.js';
+async function checkRequest(run, responseBody = {}, ok = true) {
+  const originalFetch = globalThis.fetch;
+  let capturedRequest;
 
-// Save the original ticket numbers so each test starts with clean data
-const originalSoldCounts = mockEvents.map(event =>
-  event.tiers.map(tier => tier.sold)
-);
+  globalThis.fetch = async (url, options = {}) => {
+    capturedRequest = { url, options };
 
-// Restore ticket numbers after every test
-afterEach(() => {
-  mockEvents.forEach((event, eventIndex) => {
-    event.tiers.forEach((tier, tierIndex) => {
-      tier.sold = originalSoldCounts[eventIndex][tierIndex];
-    });
-  });
+    return {
+      ok,
+      status: ok ? 200 : 400,
+      json: async () => responseBody,
+    };
+  };
+
+  try {
+    await run(() => capturedRequest);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+test('listEvents requests the events endpoint', async () => {
+  const events = [{ id: 'event-1', title: 'Tech Summit' }];
+
+  await checkRequest(async getRequest => {
+    const result = await listEvents();
+
+    assert.deepEqual(result, events);
+    assert.equal(getRequest().url, '/api/events');
+  }, events);
 });
 
-test('lists all published events', async () => {
-  const events = await listEvents();
+test('getEvent requests one event by ID', async () => {
+  const event = { id: 'event-1', title: 'Tech Summit' };
 
-  assert.equal(events.length, 3);
+  await checkRequest(async getRequest => {
+    const result = await getEvent('event-1');
+
+    assert.deepEqual(result, event);
+    assert.equal(getRequest().url, '/api/events/event-1');
+  }, event);
 });
 
-test('searches events by title', async () => {
-  const events = await listEvents({
-    query: 'tech innovation'
-  });
+test('signup sends registration details', async () => {
+  const details = {
+    email: 'attendee@example.com',
+    password: 'password123',
+    role: 'attendee',
+  };
 
-  assert.equal(events.length, 1);
-  assert.equal(events[0].id, 'event-001');
+  await checkRequest(async getRequest => {
+    await signup(details);
+
+    assert.equal(getRequest().url, '/api/auth/signup');
+    assert.equal(getRequest().options.method, 'POST');
+    assert.deepEqual(
+      JSON.parse(getRequest().options.body),
+      details
+    );
+  }, { token: 'test-token' });
 });
 
-test('searches events by venue', async () => {
-  const events = await listEvents({
-    query: 'Arts and Culture'
-  });
+test('login sends login details', async () => {
+  const details = {
+    email: 'attendee@example.com',
+    password: 'password123',
+  };
 
-  assert.equal(events.length, 1);
-  assert.equal(events[0].id, 'event-002');
+  await checkRequest(async getRequest => {
+    await login(details);
+
+    assert.equal(getRequest().url, '/api/auth/login');
+    assert.equal(getRequest().options.method, 'POST');
+    assert.deepEqual(
+      JSON.parse(getRequest().options.body),
+      details
+    );
+  }, { token: 'test-token' });
 });
 
-test('filters events by city', async () => {
-  const events = await listEvents({
-    city: 'abuja'
-  });
+test('createBooking sends the tier and quantity', async () => {
+  await checkRequest(async getRequest => {
+    await createBooking('tier-1', 2);
 
-  assert.equal(events.length, 1);
-  assert.equal(events[0].city, 'Abuja');
+    assert.equal(getRequest().url, '/api/bookings');
+    assert.equal(getRequest().options.method, 'POST');
+    assert.deepEqual(
+      JSON.parse(getRequest().options.body),
+      { tierId: 'tier-1', quantity: 2 }
+    );
+  }, { reference: 'BOOK-123' });
 });
 
-test('filters events by maximum ticket price', async () => {
-  const events = await listEvents({
-    maxPriceCents: 200000
-  });
+test('pay sends a successful payment request for a normal card', async () => {
+  await checkRequest(async getRequest => {
+    await pay('BOOK-123', '4242 4242 4242 4242');
 
-  assert.equal(events.length, 2);
-  assert.ok(events.every(event =>
-    event.tiers.some(tier => tier.priceCents <= 200000)
-  ));
+    assert.equal(
+      getRequest().url,
+      '/api/bookings/BOOK-123/pay'
+    );
+    assert.equal(getRequest().options.method, 'POST');
+    assert.deepEqual(
+      JSON.parse(getRequest().options.body),
+      { decline: false }
+    );
+  }, { status: 'paid' });
 });
 
-test('sorts events by lowest ticket price', async () => {
-  const events = await listEvents({
-    sortBy: 'price'
-  });
+test('pay sends a declined payment request for the demo decline card', async () => {
+  await checkRequest(async getRequest => {
+    await pay('BOOK-123', '4000 0000 0000 0002');
 
-  assert.deepEqual(
-    events.map(event => event.id),
-    ['event-002', 'event-003', 'event-001']
-  );
+    assert.deepEqual(
+      JSON.parse(getRequest().options.body),
+      { decline: true }
+    );
+  }, { status: 'declined' });
 });
 
-test('returns the correct event by ID', async () => {
-  const event = await getEvent('event-001');
+test('listMyBookings requests the current user bookings', async () => {
+  const bookings = [{ reference: 'BOOK-123' }];
 
-  assert.equal(event.title, 'Tech Innovation Summit');
+  await checkRequest(async getRequest => {
+    const result = await listMyBookings();
+
+    assert.deepEqual(result, bookings);
+    assert.equal(getRequest().url, '/api/bookings');
+  }, bookings);
 });
 
-test('rejects an event that does not exist', async () => {
-  await assert.rejects(
-    getEvent('event-999'),
-    /Event not found/
-  );
-});
-
-test('rejects booking a sold-out ticket tier', async () => {
-  await assert.rejects(
-    createBooking('tier-002', 1),
-    /Not enough tickets available/
-  );
-});
-
-test('rejects invalid ticket quantities', async () => {
-  await assert.rejects(createBooking('tier-003', 0));
-  await assert.rejects(createBooking('tier-003', 11));
-  await assert.rejects(createBooking('tier-003', 1.5));
-});
-
-test('rejects a ticket tier that does not exist', async () => {
-  await assert.rejects(
-    createBooking('tier-999', 1),
-    /Ticket tier not found/
-  );
-});
-
-test('creates a booking with the correct details', async () => {
-  const booking = await createBooking('tier-003', 2);
-
-  assert.equal(booking.tierId, 'tier-003');
-  assert.equal(booking.quantity, 2);
-  assert.equal(booking.totalCents, 300000);
-  assert.equal(booking.status, 'PENDING');
-  assert.ok(booking.expiresAt > Date.now());
-});
-
-test('allows a customer to retry payment after a declined card', async () => {
-  const booking = await createBooking('tier-003', 1);
-
-  await assert.rejects(
-    pay(booking.reference, '4000000000000002'),
-    /Payment declined/
-  );
-
-  const paidBooking = await pay(
-    booking.reference,
-    '4242424242424242'
-  );
-
-  assert.equal(paidBooking.status, 'PAID');
-});
-
-test('rejects an invalid card number', async () => {
-  const booking = await createBooking('tier-003', 1);
-
-  await assert.rejects(
-    pay(booking.reference, '123'),
-    /Enter a valid card number/
-  );
+test('API requests throw an error when the server responds with an error', async () => {
+  await checkRequest(async () => {
+    await assert.rejects(
+      listEvents(),
+      { message: 'Event not found' }
+    );
+  }, {
+    error: {
+      message: 'Event not found',
+    },
+  }, false);
 });

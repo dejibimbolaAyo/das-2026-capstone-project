@@ -1,0 +1,41 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Tickets | Event Ticketing</title>
+  <link rel="stylesheet" href="./css/styles.css">
+  <script type="module" src="./js/pages/tickets.js"></script>
+</head>
+<body>
+  
+<header class="site-header">
+  <nav class="container navigation" aria-label="Main navigation">
+    <a class="logo" href="./index.html">
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none">
+          <path d="M10 13H38V19C34.5 19 34.5 29 38 29V35H10V29C13.5 29 13.5 19 10 19V13Z" fill="currentColor"/>
+          <path d="M24 16V32" stroke="white" stroke-width="2" stroke-dasharray="3 3"/>
+          <path d="M17 24L21 28L29 20" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="logo-text">Event<span>Ticketing</span></span>
+    </a>
+    <div class="nav-links">
+      <a href="./index.html" class="nav-link">Discover Events</a>
+      <a href="./tickets.html" class="nav-link active" aria-current="page">My Tickets</a>
+      <a href="./organizer.html" class="nav-link">Organizer</a>
+    </div>
+    <a href="./login.html" class="nav-login">Login / Sign up</a>
+  </nav>
+</header>
+
+  <main class="container dashboard-section">
+    <h1>My Tickets</h1>
+    <p>View your bookings and ticket payment status.</p>
+    <p id="tickets-message" role="status">Loading your tickets...</p>
+    <div id="tickets-list" class="events-grid"></div>
+  </main>
+</body>
+</html>

@@ -56,3 +56,51 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Create tests for the frontend API to check event listing, searching, filtering, booking, and payment validation.
 - **What came back:** Added `frontendApi.test.js` with tests covering the main frontend API functions and payment scenarios.
 - **What was wrong (or "nothing"):** I ran the frontend API tests alongside the existing project tests. The full test run completed with 106 passing tests and zero failures.
+
+## Build 7: Login, roles and a connected application
+
+**What I asked:**  
+Implement user registration and login, password hashing, authentication tokens, role-based access control for attendees, organizers and staff, and connect the frontend to the real API.
+
+**What came back:**  
+The implementation added password hashing, token authentication, authentication routes, role guards, protected API endpoints, and frontend pages for login, attendee tickets and event organizers.
+
+**What was wrong or needed improvement:**  
+The implementation needed careful review to ensure passwords were never stored or returned in plain text, users could only access their own bookings, organizers could only manage their own events, and protected routes checked permissions on the server.
+
+**What I changed:**  
+Reviewed the authentication and authorization logic, connected the frontend to the API, and tested registration, login, protected routes, and role-based access.
+
+**Verification:**  
+Ran the automated tests for authentication, authorization, booking ownership and frontend API requests.
+
+## Build 8: Refunds, waitlist and booking expiry
+
+**What I asked:**  
+Implement the refund policy, booking cancellation and refunds, waitlist offers with an expiry time, and automatic expiry of unpaid bookings.
+
+**What came back:**  
+The implementation added refund handling, waitlist management, booking expiry, a controllable clock, and maintenance-job logic.
+
+**What was wrong or needed improvement:**  
+The implementation needed careful review to ensure seats were released only once, paid bookings were not expired, and waitlist offers followed the correct order and time limit.
+
+**What I changed:**  
+Reviewed the booking and expiry logic and ran the automated tests for cancellation, refunds, waitlist behaviour, and expiry edge cases.
+
+## Build 9: QR check-in, CI and security
+
+**What I asked:**  
+Implement signed QR ticket tokens, staff-only check-in, rejection of forged and repeated scans, security headers, rate limiting, environment-based secrets, and GitHub Actions CI.
+
+**What came back:**  
+The implementation added ticket-token signing and verification, QR generation, a staff check-in page and API, security headers, rate limiting, and automated tests.
+
+**What was wrong or needed improvement:**  
+The initial check-in flow did not verify that a ticket belonged to the event being checked. The check-in request also needed to send the event ID.
+
+**What I changed:**  
+Added event ID validation to the check-in service and API request. Added tests for valid tickets, wrong events, forged tokens, unauthorized roles, cancelled or refunded tickets, and simultaneous scans. Confirmed that the SQLite conditional update allows only one successful check-in.
+
+**Verification:**  
+`npm test` completed successfully with 111 tests passed and 0 failures.

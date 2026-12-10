@@ -33,6 +33,24 @@ database.exec(`
     data TEXT NOT NULL,
     FOREIGN KEY (tier_id) REFERENCES tiers(id)
   );
+  CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS waitlist_entries (
+  id TEXT PRIMARY KEY,
+  tier_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  data TEXT NOT NULL,
+  FOREIGN KEY (tier_id) REFERENCES tiers(id)
+);
+
 `);
 
 console.log('SQLite database connected successfully');
@@ -43,4 +61,20 @@ database.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_bookings_tier_id
   ON bookings(tier_id);
+
+
+CREATE INDEX IF NOT EXISTS idx_waitlist_tier_status
+ON waitlist_entries(tier_id, status, created_at);
+
 `);
+// Build 9: add check-in tracking to existing databases.
+const bookingColumns = database
+  .prepare('PRAGMA table_info(bookings)')
+  .all();
+
+if (!bookingColumns.some(column => column.name === 'checked_in_at')) {
+  database.exec(`
+    ALTER TABLE bookings
+    ADD COLUMN checked_in_at TEXT
+  `);
+}
