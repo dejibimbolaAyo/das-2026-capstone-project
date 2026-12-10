@@ -151,4 +151,5 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - For the URL filters I had to guard against junk like `?sort=bogus&page=zzz`; without the guard the sort box can end up empty. The Chrome run checks that case.
   - For the seat count I refresh the tier list from the server after booking instead of subtracting in the browser, so the number is always the server's.
 - **Rules I was unsure about:** nothing new. The server still sends the ISO time in the message; only the page turns it into local time, so the API output did not change.
+  - When I restarted the server and re-seeded, the seed script failed: it used fixed dates in early December 2026, which my new "must be in the future" rule refuses. The 2,000 generated filler events also started on 1 Dec 2026, so 23 of them were already in the past. That is where part of the tester's "23 started events" came from. Both now count from today, and a check of the new database shows 0 events in the past.
 
