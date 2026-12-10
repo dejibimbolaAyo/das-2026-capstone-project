@@ -38,7 +38,6 @@ export function renderNav() {
   if (role === 'attendee') links.push(['/tickets', 'My tickets']);
   if (role === 'organizer') links.push(['/organizer', 'My events']);
   if (role === 'staff') links.push(['/checkin', 'Check-in']);
-  links.push(['/docs', 'API docs']);
   const isCurrent = (href) => path === href || (href === '/' && path === '/event');
 
   const nav = el('nav', { id: 'nav', 'aria-label': 'Main' }, links.map(([href, text]) => el('a', { href, text, 'aria-current': isCurrent(href) ? 'page' : false })));
