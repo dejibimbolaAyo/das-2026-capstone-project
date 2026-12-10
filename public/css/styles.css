@@ -248,3 +248,10 @@ a.card-link { display: flex; flex-direction: column; flex: 1; color: inherit; te
 .data-table th { font-weight: 600; color: var(--muted, #5b6472); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 button[hidden] { display: none; }
+
+/* Phones: tighter table so Amount and Status are visible without swiping. */
+@media (max-width: 760px) {
+  .data-table { font-size: 0.74rem; }
+  .data-table th, .data-table td { padding: 8px 3px; white-space: normal; }
+  .data-table td:nth-child(2) { font-size: 0.66rem; letter-spacing: 0; }
+}

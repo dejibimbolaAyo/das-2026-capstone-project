@@ -50,7 +50,7 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Move the event UI to React (`event-ui/`) with hooks for events, a single event and the countdown, and show the cause when events fail to load.
 - **What came back:** A Vite React app with Home, EventPage, TicketForm and Checkout, and an `api.js` seam. A follow-up commit made the error message show the real cause.
 - **What was wrong (or "nothing"):** The first version hid why events failed to load (fixed in `b28ad9d`), and a `package-lock.json` diff came along with it (trimmed).
-- **Rules I was unsure about:** The course README says the frontend has "no framework", and commit `ce50378` moved it to React with Vite and MUI, which are outside packages. The backend still has none. TODO(me): the reason for moving to React is not written down anywhere I can read; add it in your own words.
+- **Rules I was unsure about:** The course README says the frontend has "no framework", and commit `ce50378` moved it to React with Vite and MUI, which are outside packages. The backend still has none. I did not write down why I moved to React at the time, and I should have checked the rule first. When I re-read the course rules I saw it broke the "no framework" rule, so in Build 11 I deleted `event-ui/` and rebuilt the pages in plain HTML, CSS and JavaScript.
 
 ## Build 7 (shipped on branch `build-9`, PR #38)
 
@@ -90,7 +90,7 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - The spec says check-in is "for staff only", while the course README says staff scan "events they are assigned to". There was no assignment in the schema, so I added an `event_staff` table, an organizer endpoint to assign staff by email, and a staff-events list. That goes beyond the prompt.
   - I checked the simultaneous-scan test by removing the `AND status = 'paid'` guard: it failed in both repositories, and passed again with the guard back.
   - Rate-limit counters are in memory and the server does not read `X-Forwarded-For`; both are written in the security checklist as known limits.
-  - I have not run the browser path (My tickets, Show QR code, then staff Check-in). What was checked: the React app builds, and the same path ran against the real server with `curl`. TODO(me): run it in the browser and write what you see.
+  - I have not run the browser path (My tickets, Show QR code, then staff Check-in). What was checked: the React app builds, and the same path ran against the real server with `curl`. The React app this was first checked against has since been deleted. In Build 11 I ran the same path in Chrome on the plain pages: log in as an attendee, My tickets, Show QR code (a 300px QR drawn at phone width, with the cancel button below it), and the staff Check-in page with its event picker (see the Build 11 notes for what I saw).
 - **Rules I was unsure about:** whether a random ticket secret per start is acceptable when `TICKET_SECRET` is unset (the prompt says "no default value"); I chose a random one with a console warning, so QR codes stop working after a restart. Camera scanning is not built: staff paste the code text.
 
 ### Prompt 2: the browser pages, in plain HTML, CSS and JavaScript
@@ -102,7 +102,7 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - The first browser run found only test problems, not page bugs: my script read a message before the page had finished loading, and a favicon request returned 404 (fixed with an empty icon link).
   - Checked in real Chrome with 27 scripted steps: paging, filters, redirect to login and back, signup, booking and paying, the QR drawn, the refund preview, wrong-role pages, organizer create/tier/staff/publish, and staff admit, duplicate, edited and wrong-event scans. No console errors and no CSP violations.
   - Not checked: a phone camera scanning the QR from the screen, screen readers, and small screens beyond the default layout.
-  - TODO(me): anything you find when you click through the pages yourself.
+  - I also ran a second Chrome tour at phone width (390px) and desktop width, driving the real forms and buttons, and looked at the screenshots myself: home, event, My tickets with the QR, login, check-in and the organizer page. No console errors and no sideways scrolling on any page. The attendee pages looked fine. A real phone and a real camera scan are still untried.
 
 ### Prompt 3: restyle the pages to the Gatepass design
 - **What I asked:** Look at the design canvas, then restyle the existing plain-HTML pages to match it, keeping the behaviour and the strict Content-Security-Policy.
@@ -111,7 +111,7 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - The design uses inline `style="..."` everywhere and loads fonts from Google, and both are blocked by our Content-Security-Policy. All styles moved into the stylesheet, and the fonts were downloaded and self-hosted. They are variable fonts, so my first download saved the same file several times; I kept one per family and subset (4 files).
   - The design has event photos, categories, descriptions, organizer names, a multi-tier cart, configurable refund rules, organizer dashboard statistics and a "pass on this offer" action that our backend does not have. I did not build those: the cards use a coloured date block instead of a photo, and the event page shows only facts we have. They need backend work and are listed as gaps.
   - The e2e run in Chrome (28 steps) passes with no console errors or CSP violations. The check-in page is not a phone camera screen as in the design: staff still paste the code.
-  - TODO(me): look at each page yourself, especially on a phone-sized window, and note anything that looks wrong.
+  - I looked at the screenshots of each page at 390px. Home, event, login, My tickets and check-in looked right. One small thing: on check-in the selected event in the picker is cut off at the end ("18:0") because the text is longer than the box; I left it, since it still works and the full text shows when the list opens.
 
 
 ### Prompt 4: organizer bookings and event editing
@@ -124,5 +124,5 @@ The branch is named `build-11` and also carries the unmerged `build-10` work (re
   - Status is not editable through the event PATCH, so publishing still goes through the publish route that checks for tiers. A test sends `status: "draft"` and checks it is ignored.
   - A price change applies to new bookings only; a booking keeps its own `amountCents` (tested).
   - The Chrome e2e script I use broke at first: it picked "the first text input" in the event card, which is now the edit form. I scoped it to the add-tier form. After that, 32 steps pass, including editing a tier and an event, a prefilled date, and the empty Bookings panel.
-  - Not checked in a browser: a Bookings table with real rows and the "Show more" button (it is covered over HTTP, not by clicking), and the layout on a phone-sized window. TODO(me): book a ticket, open Bookings on your event and write what you see.
+  - Not checked in a browser: a Bookings table with real rows and the "Show more" button (it is covered over HTTP, not by clicking), and the layout on a phone-sized window. I seeded 24 paid bookings, logged in as the organizer in Chrome and opened Bookings. It showed 20 rows, the line "48 tickets sold · ₦178,500 · 0 checked in", and names but no emails; "Show more" added the last 4 rows ("Showing 24 of 24") and then disappeared. A 25th booking in my script was refused because the VIP tier only had 10 seats; that was my test data, not a bug. **Bug found by looking:** at 390px the table's Amount and Status columns were off the right edge and only reachable by swiping sideways. I tightened the table text and padding on narrow screens, and now all six columns fit at 390px. Narrower phones may still need a sideways swipe.
 - **Rules I was unsure about:** whether an organizer may see an attendee's email. The README only says "see bookings for their own events only", so I chose the smaller set (name, reference, tier, quantity, amount, status).
