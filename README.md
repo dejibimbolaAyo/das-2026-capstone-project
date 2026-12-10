@@ -177,3 +177,25 @@ npm run oversell   # 50 people try to book the last seat at the same moment
 `npm run oversell` runs the race twice. The Build 4 way (read the tier, check in JavaScript, then save) lets all 50 bookings through. The Build 5 way takes the seats with one atomic statement, `UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? <= capacity`, and only the request that changed a row gets the seat: 1 succeeds, 49 get `SOLD_OUT`. `test/oversell.test.js` proves it, and fails if the fix is removed.
 
 The server's database lives in `data/ticketing.db` (set `DATABASE_PATH` to use another file). Delete the `data/` folder to start again. The schema, with its PRIMARY KEY, FOREIGN KEY, UNIQUE and CHECK constraints, is in `src/db/schema.sql`.
+
+## Build 9: QR check-in, CI and security
+
+Set two different secrets (see `.env.example`; never commit real values) and start the server:
+
+```bash
+AUTH_SECRET=some-long-random-text TICKET_SECRET=a-different-long-random-text npm start
+```
+
+- Every **paid** booking has a signed ticket code (`GET /api/bookings/:reference/ticket`). The React site draws it as a QR code under **My tickets**. The code holds only the booking reference and the time it was made, signed with HMAC-SHA256 (`src/lib/ticketToken.js`).
+- An organizer edits their own event (`PATCH /api/events/:id`) and tiers (`PATCH /api/events/:id/tiers/:tierId`: capacity can never go below what is sold or held, a new price applies to new bookings only, and more seats go to the waitlist first), and lists the bookings of their own events with `GET /api/events/:id/bookings`. Another organizer gets `FORBIDDEN`.
+- An organizer assigns door staff to an event by email (`POST /api/events/:id/staff`). Staff see only those events and admit tickets with `POST /api/checkin`. An edited or made-up code is `INVALID_TICKET`, a code for another event is `WRONG_EVENT`, a second scan is `ALREADY_USED` (with the first scan time), and a cancelled or refunded booking is `TICKET_VOID`.
+- Start dates must be in the future when an event is created or its date is changed. Once an event has started, nobody can book it or join its waitlist (`409 EVENT_STARTED`), and it leaves the public list. The organizer still sees it. Title (120), city (80), venue (120) and tier name (60) have length limits.
+- The home page keeps the search in the address bar (`/?q=jazz&city=Lagos&maxPrice=5000&sort=price&page=2`), so a result can be bookmarked or shared. A 429 answer carries a `Retry-After` header with the seconds to wait.
+- Two staff scanning one code at the same moment: exactly one is admitted, because check-in is a single atomic `UPDATE ... WHERE status = 'paid'` (`checkInBooking` in `src/repositories/sqlite.js`).
+- Every response carries a Content-Security-Policy, `X-Content-Type-Options` and `Referrer-Policy` (`src/http/securityHeaders.js`). Login, signup and check-in are rate limited per IP address (`src/lib/rateLimit.js`).
+- `.github/workflows/ci.yml` runs `npm test` on every push and pull request.
+- What we protect and how: [docs/security-checklist.md](docs/security-checklist.md).
+
+Demo path: `npm run seed`, start the server with both secrets, then open http://localhost:3000. The website is plain HTML, CSS and JavaScript in `public/` (no framework). Log in as `organizer@demo.test` to publish an event (or use a seeded one), as `attendee@demo.test` to book and pay, open **My tickets** and press **Show QR code**, then as `staff@demo.test` open **Check-in**, paste the code, and scan it twice. All demo passwords are `demo-password-1`.
+
+Pages: `/` (browse, paginated), `/event?id=...` (tickets, checkout, waitlist), `/login`, `/tickets` (QR, cancel with refund preview, waitlist offers), `/organizer` (events, edit events and tiers, bookings for your own events, publish, assign staff), `/checkin` (staff). Every page loads its own script from `public/js/`, because the Content-Security-Policy forbids inline scripts and styles. The look follows the "Gatepass" design canvas: all styles are in `public/css/styles.css`, and the two fonts (Bricolage Grotesque and DM Sans, SIL Open Font License) are self-hosted in `public/fonts/`, so no outside host is needed.

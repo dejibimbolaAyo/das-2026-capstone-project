@@ -1,0 +1,27 @@
+# Build 11: run the tests on every push and every pull request.
+# A failing test makes this check fail, and the check shows as red on the PR.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# The tests only need to read the code.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The backend has no outside packages, so there is nothing to install.
+      - run: npm test
+        env:
+          # Throwaway values for this run only. Real secrets never go in Git.
+          AUTH_SECRET: ci-auth-secret-not-a-real-secret
+          TICKET_SECRET: ci-ticket-secret-not-a-real-secret

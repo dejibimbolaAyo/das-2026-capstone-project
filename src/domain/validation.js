@@ -5,11 +5,27 @@ import { DomainError } from './errors.js';
 
 export const MAX_TICKETS_PER_BOOKING = 10;
 
-export function requireText(value, field) {
+// How long the free-text fields of an event may be.
+export const MAX_LENGTHS = { title: 120, city: 80, venue: 120, name: 60 };
+
+export function requireText(value, field, maxLength) {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new DomainError('VALIDATION', `${field} is required`);
   }
-  return value.trim();
+  const text = value.trim();
+  if (maxLength !== undefined && text.length > maxLength) {
+    throw new DomainError('VALIDATION', `${field} must be at most ${maxLength} characters`);
+  }
+  return text;
+}
+
+// An optional text field (like venue): empty is fine, too long is not.
+export function optionalText(value, field, maxLength) {
+  const text = value === undefined || value === null ? '' : String(value).trim();
+  if (text.length > maxLength) {
+    throw new DomainError('VALIDATION', `${field} must be at most ${maxLength} characters`);
+  }
+  return text;
 }
 
 export function requireWholeNumber(value, field, min) {
@@ -25,6 +41,20 @@ export function requireDate(value, field) {
     throw new DomainError('VALIDATION', `${field} must be a valid date`);
   }
   return date.toISOString();
+}
+
+// A start date that has not happened yet, judged by the clock the caller passes in.
+export function requireFutureDate(value, field, now) {
+  const iso = requireDate(value, field);
+  if (new Date(iso).getTime() <= now.getTime()) {
+    throw new DomainError('VALIDATION', `${field} must be in the future`);
+  }
+  return iso;
+}
+
+// True once the event's start time has been reached.
+export function hasStarted(event, now) {
+  return new Date(event.startsAt).getTime() <= now.getTime();
 }
 
 export function requireQuantity(quantity) {

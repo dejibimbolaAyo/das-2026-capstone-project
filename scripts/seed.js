@@ -31,27 +31,34 @@ const DEMO_USERS = [
   { name: 'Demo Staff', email: 'staff@demo.test', role: 'staff' },
 ];
 
+// Seed dates are counted from today, because events in the past are refused.
+const inDays = (days, hourUtc) => {
+  const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  date.setUTCHours(hourUtc, 0, 0, 0);
+  return date.toISOString();
+};
+
 const EVENTS = [
   {
-    event: { title: 'Lagos Tech Meetup', city: 'Lagos', venue: 'Landmark Centre', startsAt: '2026-12-05T17:00:00Z' },
+    event: { title: 'Lagos Tech Meetup', city: 'Lagos', venue: 'Landmark Centre', startsAt: inDays(4, 17) },
     tiers: [
       { name: 'General', priceCents: 500000, capacity: 100 },
       { name: 'VIP', priceCents: 1500000, capacity: 20 },
     ],
   },
   {
-    event: { title: 'Abuja Design Summit', city: 'Abuja', venue: 'Transcorp Hilton', startsAt: '2027-01-16T09:00:00Z' },
+    event: { title: 'Abuja Design Summit', city: 'Abuja', venue: 'Transcorp Hilton', startsAt: inDays(46, 9) },
     tiers: [{ name: 'Standard', priceCents: 1000000, capacity: 150 }],
   },
   {
-    event: { title: 'Afrobeats Night', city: 'Lagos', venue: 'Eko Hotel', startsAt: '2026-12-19T20:00:00Z' },
+    event: { title: 'Afrobeats Night', city: 'Lagos', venue: 'Eko Hotel', startsAt: inDays(18, 20) },
     tiers: [
       { name: 'Regular', priceCents: 800000, capacity: 300 },
       { name: 'Table for 4', priceCents: 6000000, capacity: 1 },
     ],
   },
   {
-    event: { title: 'Ibadan Book Fair', city: 'Ibadan', venue: 'University of Ibadan', startsAt: '2027-02-06T10:00:00Z' },
+    event: { title: 'Ibadan Book Fair', city: 'Ibadan', venue: 'University of Ibadan', startsAt: inDays(67, 10) },
     tiers: [{ name: 'Free entry', priceCents: 0, capacity: 500 }],
   },
 ];
@@ -83,6 +90,13 @@ try {
     }
     console.log(`Seeded ${EVENTS.length} published events into ${DATABASE_PATH}`);
   }
+
+  // Build 11: the demo staff account may scan the hand-made demo events (not the
+  // generated ones below). Assigning twice changes nothing.
+  for (const event of await repository.listEventsByOrganizer(ORGANIZER)) {
+    await repository.assignStaff(event.id, ids.staff);
+  }
+  console.log('Assigned staff@demo.test to the demo events.');
 
   // Generated events for testing search speed and paging.
   const have = countBulkEvents(db);

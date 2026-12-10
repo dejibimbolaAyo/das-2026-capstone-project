@@ -22,6 +22,10 @@ export class Router {
     return this.add('POST', path, handler);
   }
 
+  patch(path, handler) {
+    return this.add('PATCH', path, handler);
+  }
+
   match(method, path) {
     const requestedSegments = path.split('/').slice(1);
 

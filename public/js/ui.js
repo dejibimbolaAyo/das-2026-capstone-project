@@ -40,3 +40,21 @@ export function formatCountdown(totalSeconds) {
   const seconds = String(safe % 60).padStart(2, '0');
   return `${minutes}:${seconds}`;
 }
+
+// Naira typed by a person ("2500" or "2500.50") -> whole cents (250050), or null.
+// Done with text, not with floating point, so 19.99 can never become 1998.9999.
+export function parseNairaToCents(text) {
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(String(text).trim());
+  if (!match) return null;
+  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0') || 0);
+}
+
+// A form field with its label, so every input has one (accessibility).
+export function field(id, labelText, inputProps = {}, tag = 'input') {
+  return el('div', { class: 'field' }, [el('label', { for: id, text: labelText }), el(tag, { id, name: id, ...inputProps })]);
+}
+
+// A message line that screen readers announce. kind: 'error' | 'status'
+export function message(kind = 'error') {
+  return el('p', { class: kind === 'error' ? 'error' : 'status', role: kind === 'error' ? 'alert' : 'status', text: '' });
+}

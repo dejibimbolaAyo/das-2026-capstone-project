@@ -1,0 +1,6 @@
+Bricolage Grotesque (c) The Bricolage Grotesque Project Authors
+DM Sans (c) The DM Sans Project Authors
+
+Both fonts are licensed under the SIL Open Font License, Version 1.1.
+The full text is at https://openfontlicense.org (and https://scripts.sil.org/OFL).
+Fonts are included here unmodified, as the license allows, for self-hosting.

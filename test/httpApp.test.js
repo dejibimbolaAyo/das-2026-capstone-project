@@ -50,13 +50,16 @@ describe('HTTP app', () => {
     const response = await fetch(`${baseUrl}/`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /^text\/html/);
-    assert.match(await response.text(), /Event Ticketing/);
+    assert.match(await response.text(), /Find your next event/);
   });
 
   it('serves an extensionless path as its .html page', async () => {
     const response = await fetch(`${baseUrl}/docs`);
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /createApiReference/);
+    // Build 11: the script moved to /js/docs.js, so the page has no inline script.
+    assert.match(await response.text(), /src="\/js\/docs\.js"/);
+    const script = await fetch(`${baseUrl}/js/docs.js`);
+    assert.match(await script.text(), /createApiReference/);
   });
 
   it('does not serve files outside public', async () => {

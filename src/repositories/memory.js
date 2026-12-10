@@ -10,9 +10,11 @@ const copy = (record) => (record === undefined ? undefined : structuredClone(rec
 
 export function createMemoryRepository() {
   const users = new Map(); // userId -> user
+  const staffAssignments = new Set(); // 'eventId|userId'
   const events = new Map(); // eventId -> event
   const tiers = new Map(); // tierId -> tier
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
+  const entries = new Map(); // id -> waitlist entry, in the order people joined
 
   return {
     async insertUser(user) {
@@ -58,6 +60,14 @@ export function createMemoryRepository() {
       tiers.set(tier.id, copy(tier));
       return copy(tier);
     },
+    // Edit name, price and capacity ONLY. `sold` is never touched, and capacity
+    // may not drop below it. Same contract as sqlite.js: true if it changed.
+    async updateTierDetails(tierId, { name, priceCents, capacity }) {
+      const tier = tiers.get(tierId);
+      if (!tier || capacity < tier.sold) return false;
+      Object.assign(tier, { name, priceCents, capacity });
+      return true;
+    },
     async listTiersForEvent(eventId) {
       return [...tiers.values()].filter((tier) => tier.eventId === eventId).map(copy);
     },
@@ -89,9 +99,92 @@ export function createMemoryRepository() {
       // Newest first, the same order as sqlite.js.
       return [...bookings.values()].filter((booking) => booking.userId === userId).reverse().map(copy);
     },
+    // Every booking for one event, newest first (same order as sqlite.js).
+    async listBookingsForEvent(eventId) {
+      return [...bookings.values()].filter((booking) => booking.eventId === eventId).reverse().map(copy);
+    },
     async updateBooking(booking) {
       bookings.set(booking.reference, copy(booking));
       return copy(booking);
+    },
+
+    // Compare-and-set, like sqlite.js: true only for the call that really moved it.
+    async transitionBooking(reference, from, { status, cancelledAt, refundCents }) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.status !== from) return false;
+      booking.status = status;
+      if (cancelledAt === undefined || cancelledAt === null) delete booking.cancelledAt;
+      else booking.cancelledAt = cancelledAt;
+      if (refundCents === undefined || refundCents === null) delete booking.refundCents;
+      else booking.refundCents = refundCents;
+      return true;
+    },
+    // Same contract as sqlite.js: true only for the call that really admitted it.
+    async checkInBooking(reference, checkedInAt) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.status !== 'paid') return false;
+      booking.status = 'checked_in';
+      booking.checkedInAt = checkedInAt;
+      return true;
+    },
+    async assignStaff(eventId, userId) {
+      staffAssignments.add(`${eventId}|${userId}`);
+    },
+    async listEventsForStaff(userId) {
+      return [...events.values()]
+        .filter((event) => staffAssignments.has(`${event.id}|${userId}`))
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+        .map(copy);
+    },
+    async isStaffAssigned(eventId, userId) {
+      return staffAssignments.has(`${eventId}|${userId}`);
+    },
+    async listPendingBookingsBefore(isoTime) {
+      return [...bookings.values()]
+        .filter((booking) => booking.status === 'pending' && booking.createdAt <= isoTime)
+        .map(copy);
+    },
+
+    async insertWaitlistEntry(entry) {
+      const active = [...entries.values()].find(
+        (e) => e.tierId === entry.tierId && e.userId === entry.userId && ['waiting', 'offered'].includes(e.status),
+      );
+      if (active) throw new Error('UNIQUE constraint failed: waitlist_entries.tier_id, waitlist_entries.user_id');
+      entries.set(entry.id, copy(entry));
+      return copy(entry);
+    },
+    async findWaitlistEntry(id) {
+      return copy(entries.get(id));
+    },
+    async findActiveWaitlistEntry(tierId, userId) {
+      return copy(
+        [...entries.values()].find(
+          (e) => e.tierId === tierId && e.userId === userId && ['waiting', 'offered'].includes(e.status),
+        ),
+      );
+    },
+    async listWaitingForTier(tierId) {
+      return [...entries.values()].filter((e) => e.tierId === tierId && e.status === 'waiting').map(copy);
+    },
+    async listWaitlistForUser(userId) {
+      return [...entries.values()]
+        .filter((e) => e.userId === userId && ['waiting', 'offered'].includes(e.status))
+        .map(copy);
+    },
+    async listOffersExpiredBefore(isoTime) {
+      return [...entries.values()]
+        .filter((e) => e.status === 'offered' && e.offerExpiresAt <= isoTime)
+        .map(copy);
+    },
+    async transitionWaitlistEntry(id, from, { status, offeredAt, offerExpiresAt }) {
+      const entry = entries.get(id);
+      if (!entry || entry.status !== from) return false;
+      entry.status = status;
+      if (offeredAt) entry.offeredAt = offeredAt;
+      else delete entry.offeredAt;
+      if (offerExpiresAt) entry.offerExpiresAt = offerExpiresAt;
+      else delete entry.offerExpiresAt;
+      return true;
     },
 
     close() {},

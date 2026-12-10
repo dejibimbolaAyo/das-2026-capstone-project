@@ -5,6 +5,7 @@ import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
 import { Router } from './router.js';
+import { applySecurityHeaders } from './securityHeaders.js';
 
 const DEFAULT_PUBLIC_DIRECTORY = fileURLToPath(new URL('../../public/', import.meta.url));
 const CONTENT_TYPES = {
@@ -36,15 +37,30 @@ const STATUS_BY_CODE = {
   SOLD_OUT: 409,
   INVALID_STATE: 409,
   INVALID_TRANSITION: 409,
+  // Build 10
+  EVENT_STARTED: 409,
+  BOOKING_EXPIRED: 409,
+  NOT_SOLD_OUT: 409,
+  ALREADY_ON_WAITLIST: 409,
+  OFFER_EXPIRED: 409,
+  REFUND_FAILED: 502,
+  // Build 11: the door and the rate limit
+  INVALID_TICKET: 422,
+  WRONG_EVENT: 409,
+  ALREADY_USED: 409,
+  TICKET_VOID: 409,
+  RATE_LIMITED: 429,
+  // Build 11: organizer edits
+  TIER_BELOW_SOLD: 409,
 };
 
-function sendJson(response, status, body) {
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+function sendJson(response, status, body, extraHeaders = {}) {
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...extraHeaders });
   response.end(JSON.stringify(body));
 }
 
-function sendError(response, status, code, message) {
-  sendJson(response, status, { error: { code, message } });
+function sendError(response, status, code, message, extraHeaders) {
+  sendJson(response, status, { error: { code, message } }, extraHeaders);
 }
 
 async function readJsonBody(request) {
@@ -129,6 +145,7 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://localhost');
+      applySecurityHeaders(response, url.pathname);
       const route = router.match(request.method ?? 'GET', url.pathname);
       const body = await readJsonBody(request);
 
@@ -149,7 +166,9 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
         return;
       }
       if (error instanceof DomainError) {
-        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message);
+        // A refused (rate-limited) caller is told how long to wait, in the standard header.
+        const wait = error.code === 'RATE_LIMITED' ? { 'retry-after': String(error.details.retryAfterSeconds ?? 1) } : undefined;
+        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message, wait);
         return;
       }
       sendError(response, 500, 'INTERNAL_ERROR', 'An unexpected error occurred');

@@ -39,7 +39,8 @@ export function addBulkEvents(db, organizerId, count, firstNumber = 1) {
   const insertTier = db.prepare(
     'INSERT INTO ticket_tiers (id, event_id, name, price_cents, capacity, sold) VALUES (?, ?, ?, ?, ?, ?)',
   );
-  const firstDay = Date.UTC(2026, 11, 1);
+  // From tomorrow on: events in the past are refused by the app and hidden from the list.
+  const firstDay = Math.floor(Date.now() / 86_400_000) * 86_400_000 + 86_400_000;
   let tiers = 0;
   db.exec('BEGIN');
   try {
