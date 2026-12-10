@@ -1,14 +1,133 @@
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing</title>
+    <meta
+      name="description"
+      content="Browse events and book your tickets."
+    >
+    <title>Discover Events | Event Ticketing</title>
+    <link rel="stylesheet" href="./css/styles.css">
+    <script type="module" src="./js/pages/home.js"></script>
   </head>
+
   <body>
-    <main>
-      <h1>Event Ticketing</h1>
-      <p>The Build 3 server is running.</p>
+    
+<header class="site-header">
+  <nav class="container navigation" aria-label="Main navigation">
+
+    <a class="logo" href="./index.html" aria-label="Event Ticketing home">
+      <span class="logo-mark" aria-hidden="true">
+        <svg
+          viewBox="0 0 48 48"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+        >
+          <path
+            d="M10 13H38V19C34.5 19 34.5 29 38 29V35H10V29C13.5 29 13.5 19 10 19V13Z"
+            fill="currentColor"
+          />
+          <path
+            d="M24 16V32"
+            stroke="white"
+            stroke-width="2"
+            stroke-dasharray="3 3"
+          />
+          <path
+            d="M17 24L21 28L29 20"
+            stroke="white"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+      <span class="logo-text">Event<span>Ticketing</span></span>
+    </a>
+
+    <div class="nav-links">
+      <a href="./index.html" class="nav-link active" aria-current="page">
+        Discover Events
+      </a>
+      <a href="./tickets.html" class="nav-link">My Tickets</a>
+      <a href="./organizer.html" class="nav-link">Organizer</a>
+    </div>
+
+    <a href="./login.html" class="nav-login">Login / Sign up</a>
+
+  </nav>
+</header>
+
+
+    <main class="container">
+      <section class="hero">
+        <h1>Discover Events</h1>
+        <p>Find events, explore experiences, and book your tickets.</p>
+      </section>
+
+      <section class="filters" aria-labelledby="filter-heading">
+        <h2 id="filter-heading">Find your next event</h2>
+
+        <form id="filter-form">
+          <div class="form-group">
+            <label for="search-input">Search events</label>
+            <input
+              type="search"
+              id="search-input"
+              name="query"
+              placeholder="Search by event name..."
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="city-filter">City</label>
+            <select id="city-filter" name="city">
+              <option value="">All cities</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="max-price">Maximum ticket price (₦)</label>
+            <input
+              type="number"
+              id="max-price"
+              name="maxPrice"
+              min="0"
+              placeholder="Enter maximum price"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="sort-filter">Sort events by</label>
+            <select id="sort-filter" name="sortBy">
+              <option value="date">Date</option>
+              <option value="price">Price</option>
+              <option value="availability">Availability</option>
+            </select>
+          </div>
+
+          <button type="submit">Apply filters</button>
+          <button type="reset" class="secondary-button">Clear filters</button>
+        </form>
+      </section>
+
+      <section class="events-section" aria-labelledby="events-heading">
+        <h2 id="events-heading">Available Events</h2>
+
+        <p id="events-message" role="status" aria-live="polite">
+          Loading events...
+        </p>
+
+        <div id="events-list" class="events-grid"></div>
+      </section>
     </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>Event Ticketing</p>
+      </div>
+    </footer>
   </body>
 </html>

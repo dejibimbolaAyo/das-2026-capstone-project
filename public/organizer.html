@@ -1,0 +1,71 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Organizer Dashboard | Event Ticketing</title>
+  <link rel="stylesheet" href="./css/styles.css">
+  <script type="module" src="./js/pages/organizer.js"></script>
+</head>
+<body>
+  
+<header class="site-header">
+  <nav class="container navigation" aria-label="Main navigation">
+    <a class="logo" href="./index.html">
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none">
+          <path d="M10 13H38V19C34.5 19 34.5 29 38 29V35H10V29C13.5 29 13.5 19 10 19V13Z" fill="currentColor"/>
+          <path d="M24 16V32" stroke="white" stroke-width="2" stroke-dasharray="3 3"/>
+          <path d="M17 24L21 28L29 20" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="logo-text">Event<span>Ticketing</span></span>
+    </a>
+    <div class="nav-links">
+      <a href="./index.html" class="nav-link">Discover Events</a>
+      <a href="./tickets.html" class="nav-link">My Tickets</a>
+      <a href="./organizer.html" class="nav-link active" aria-current="page">Organizer</a>
+    </div>
+    <a href="./login.html" class="nav-login">Login / Sign up</a>
+  </nav>
+</header>
+
+
+
+  <main class="container dashboard-section">
+    <h1>Organizer Dashboard</h1>
+    <p>Create and manage your events.</p>
+
+    <section class="form-card">
+      <h2>Create an event</h2>
+
+      <form id="event-form">
+        <label for="event-title">Event title</label>
+        <input id="event-title" required>
+
+        <label for="event-description">Description</label>
+        <textarea id="event-description" required></textarea>
+
+        <label for="event-city">City</label>
+        <input id="event-city" required>
+
+        <label for="event-venue">Venue</label>
+        <input id="event-venue" required>
+
+        <label for="event-date">Event date and time</label>
+        <input id="event-date" type="datetime-local" required>
+
+        <button type="submit">Create event</button>
+      </form>
+    </section>
+
+    <p id="organizer-message" role="status"></p>
+
+    <section>
+      <h2>My Events</h2>
+      <div id="organizer-events" class="events-grid"></div>
+    </section>
+  </main>
+</body>
+</html>
