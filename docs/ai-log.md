@@ -3,6 +3,17 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+
+
+## Build 1
+
+### Prompt 1: Domain walkthrough and testing
+
+- **What I asked:** Explain the domain modules, including errors, IDs, inventory, the linked-list waitlist queue, validation, sorting and event search. Explain the demo, benchmark and automated tests.
+- **What came back:** Step-by-step explanations of the JavaScript implementation, FIFO queues, Maps, Big O, Merge Sort, event filtering, booking operations and Node.js testing.
+- **What was wrong (or needed further review):** The Build 1 demo permits booking while an event is still a draft because `bookTickets()` does not check publication status. The waitlist offer function removes and returns the next request but does not create a booking or reserve seats. These are important limitations to review against later build requirements.
+
+
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
