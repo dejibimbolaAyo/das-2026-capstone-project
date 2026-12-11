@@ -6,6 +6,8 @@
 
 **You practise:** signing and verification, continuous integration, web security basics, handling secrets.
 
+> **Project layout:** the later builds moved the website to React under `event-ui/`. The equivalent of `tickets.html` is `event-ui/src/pages/MyTickets.jsx`, and the equivalent of `checkin.html` is `event-ui/src/pages/Staff.jsx`. Implement the feature in those pages rather than adding duplicate static pages. The QR encoder is the local `qrcode` dependency used by `TicketQrCode.jsx`.
+
 **Done when**
 - The full path works in the browser: organizer publishes, attendee books, pays and sees a QR code, staff scans it, and a second scan is rejected.
 - `npm test` passes, including forged-code, duplicate-scan and simultaneous-scan tests.
@@ -53,10 +55,10 @@ Give your AI tool these files first: README.md, docs/user-stories.md, docs/build
 Then paste the prompt below. When it answers, do not trust it yet: read the code, run the checks in "Done when", and write what was wrong in `docs/ai-log.md`.
 
 ```text
-We are building Build 9 of the Event Ticketing capstone, in plain JavaScript
-(ES modules, Node 22.13 or newer, no outside packages). Read README.md,
-docs/user-stories.md, docs/build-9.md and everything in src/, public/ and
-test/ before you write anything.
+We are building Build 9 of the Event Ticketing capstone. The API is plain
+JavaScript (ES modules, Node 22.13 or newer); the existing UI is React under
+event-ui/. Read README.md, docs/user-stories.md, docs/build-9.md and the
+relevant backend, frontend and test files before you write anything.
 
 1. src/lib/ticketToken.js: sign and verify a ticket token with HMAC-SHA256 from
    node:crypto and compare in constant time. The payload holds only the
@@ -64,11 +66,11 @@ test/ before you write anything.
    different secret from the login tokens, from an environment variable, with
    no default value in production code.
 
-2. A QR code for every paid booking on tickets.html. The encoder is the
-   vendored public/js/qr.js; treat it as a black box and only call it.
+2. A QR code for every paid booking in the existing React My Tickets page.
+   Encode the signed token locally; never send it to a remote QR service.
 
-3. src/services/checkinService.js, POST /api/checkin and public/checkin.html
-   (paste or scan a code), for staff only.
+3. src/services/checkinService.js, POST /api/checkin and the existing React
+   Staff page (paste or scan a code), for staff only.
    - A code that was edited or made up is INVALID.
    - A booking that is cancelled or refunded is rejected.
    - A code already used is rejected as a duplicate and shows when it was

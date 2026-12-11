@@ -45,7 +45,9 @@ npm run dev                                       # in event-ui
 
 - Attendees: browse, book, pay, and see **My tickets**.
 - Organizers: **My events** (create, add tiers, publish).
-- Staff: a placeholder page until Build 11 (QR check-in).
+- Staff: check in signed ticket QR codes for an event and see the original scan time on duplicate attempts.
 
 The server enforces every role. Hiding a link in the UI is only courtesy.
 Seeded events belong to a demo organizer with no password, so sign up as an organizer and create your own.
+
+Paid tickets show a QR code generated locally in the browser. The API requires a stable `TICKET_SECRET` separate from `AUTH_SECRET`; see the root `.env.example`.

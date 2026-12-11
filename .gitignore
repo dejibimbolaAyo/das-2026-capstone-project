@@ -3,6 +3,6 @@ data/
 *.db
 *.db-shm
 *.db-wal
-.env
 .DS_Store
 coverage/
+config.bat

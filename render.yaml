@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: ticketing-capstone-preview
+    runtime: node
+    plan: free
+    buildCommand: npm --prefix event-ui ci && npm --prefix event-ui run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_PATH
+        value: /tmp/ticketing.db
+      - key: EVENT_IMAGE_DIRECTORY
+        value: /tmp/uploads/events
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: TICKET_SECRET
+        generateValue: true

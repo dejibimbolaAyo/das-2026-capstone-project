@@ -18,6 +18,7 @@ export const DECLINED_TOKEN = 'tok_declined';
 
 export function createMockPaymentGateway({ delayMs = 0 } = {}) {
   const chargesByKey = new Map();
+  const refundsByKey = new Map();
   let chargeCount = 0;
 
   return {
@@ -34,6 +35,14 @@ export function createMockPaymentGateway({ delayMs = 0 } = {}) {
       chargeCount += 1;
       const result = { status: 'succeeded', chargeId: `ch_${newId()}`, amountCents };
       chargesByKey.set(idempotencyKey, result);
+      return result;
+    },
+
+    async refund({ amountCents, chargeId, idempotencyKey }) {
+      const previous = refundsByKey.get(idempotencyKey);
+      if (previous) return previous;
+      const result = { status: 'refunded', refundId: `re_${newId()}`, chargeId, amountCents };
+      refundsByKey.set(idempotencyKey, result);
       return result;
     },
 

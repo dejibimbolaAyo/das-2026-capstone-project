@@ -31,6 +31,7 @@ const toEvent = (row) =>
     venue: row.venue,
     startsAt: row.starts_at,
     status: row.status,
+    imageUrl: row.image_url,
   };
 
 const toTier = (row) =>
@@ -58,6 +59,20 @@ const toBooking = (row) =>
     createdAt: row.created_at,
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
+    checkedInAt: row.checked_in_at,
+    refundedAt: row.refunded_at,
+    refundCents: row.refund_cents,
+  });
+
+const toWaitlistEntry = (row) =>
+  row && withoutNulls({
+    id: row.id,
+    tierId: row.tier_id,
+    eventId: row.event_id,
+    userId: row.user_id,
+    status: row.status,
+    joinedAt: row.joined_at,
+    offerExpiresAt: row.offer_expires_at,
   });
 
 export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
@@ -70,12 +85,12 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     findUserById: db.prepare('SELECT * FROM users WHERE id = ?'),
 
     insertEvent: db.prepare(
-      `INSERT INTO events (id, organizer_id, title, city, venue, starts_at, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO events (id, organizer_id, title, city, venue, starts_at, status, image_url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     findEvent: db.prepare('SELECT * FROM events WHERE id = ?'),
     updateEvent: db.prepare(
-      `UPDATE events SET title = ?, city = ?, venue = ?, starts_at = ?, status = ?
+      `UPDATE events SET title = ?, city = ?, venue = ?, starts_at = ?, status = ?, image_url = ?
        WHERE id = ?`,
     ),
     listEvents: db.prepare('SELECT * FROM events ORDER BY rowid'),
@@ -102,14 +117,46 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
 
     insertBooking: db.prepare(
       `INSERT INTO bookings (id, reference, user_id, event_id, tier_id, quantity, amount_cents,
-                             status, charge_id, created_at, paid_at, cancelled_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             status, charge_id, created_at, paid_at, cancelled_at, refunded_at, refund_cents)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     findBookingByReference: db.prepare('SELECT * FROM bookings WHERE reference = ?'),
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC'),
     updateBooking: db.prepare(
-      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?
+      `UPDATE bookings SET status = ?, charge_id = ?, paid_at = ?, cancelled_at = ?, checked_in_at = ?, refunded_at = ?, refund_cents = ?
        WHERE reference = ?`,
+    ),
+    checkInBooking: db.prepare(
+      `UPDATE bookings SET status = 'checked_in', checked_in_at = ?
+       WHERE reference = ? AND event_id = ? AND status = 'paid'`,
+    ),
+    listPendingBookings: db.prepare(
+      `SELECT * FROM bookings WHERE status = 'pending' ORDER BY created_at`,
+    ),
+    insertWaitlistEntry: db.prepare(
+      `INSERT INTO waitlist_entries (id, tier_id, event_id, user_id, status, joined_at, offer_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ),
+    findWaitlistEntry: db.prepare(
+      `SELECT * FROM waitlist_entries WHERE tier_id = ? AND user_id = ?`,
+    ),
+    listWaitlistEntries: db.prepare(
+      `SELECT * FROM waitlist_entries WHERE tier_id = ? AND status = 'waiting'
+       ORDER BY joined_at, rowid`,
+    ),
+    listWaitlistForUser: db.prepare(
+      `SELECT * FROM waitlist_entries WHERE user_id = ? ORDER BY joined_at DESC`,
+    ),
+    offerWaitlistEntry: db.prepare(
+      `UPDATE waitlist_entries SET status = 'offered', offer_expires_at = ?
+       WHERE id = ? AND status = 'waiting'`,
+    ),
+    updateWaitlistEntry: db.prepare(
+      `UPDATE waitlist_entries SET status = ?, offer_expires_at = ? WHERE id = ?`,
+    ),
+    findWaitlistEntryById: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
+    listExpiredWaitlistOffers: db.prepare(
+      `SELECT * FROM waitlist_entries WHERE status = 'offered' AND offer_expires_at <= ?`,
     ),
   };
 
@@ -139,6 +186,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         event.venue,
         event.startsAt,
         event.status,
+        event.imageUrl ?? null,
       );
       return findEvent(event.id);
     },
@@ -146,7 +194,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       return findEvent(id);
     },
     async updateEvent(event) {
-      sql.updateEvent.run(event.title, event.city, event.venue, event.startsAt, event.status, event.id);
+      sql.updateEvent.run(event.title, event.city, event.venue, event.startsAt, event.status, event.imageUrl ?? null, event.id);
       return findEvent(event.id);
     },
     async listEvents() {
@@ -195,6 +243,8 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.createdAt,
         booking.paidAt ?? null,
         booking.cancelledAt ?? null,
+        booking.refundedAt ?? null,
+        booking.refundCents ?? null,
       );
       return findBooking(booking.reference);
     },
@@ -210,9 +260,52 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         booking.chargeId ?? null,
         booking.paidAt ?? null,
         booking.cancelledAt ?? null,
+        booking.checkedInAt ?? null,
+        booking.refundedAt ?? null,
+        booking.refundCents ?? null,
         booking.reference,
       );
       return findBooking(booking.reference);
+    },
+    async checkInBooking(reference, eventId, checkedInAt) {
+      return sql.checkInBooking.run(checkedInAt, reference, eventId).changes === 1;
+    },
+    async listPendingBookings() {
+      return sql.listPendingBookings.all().map(toBooking);
+    },
+    async insertWaitlistEntry(entry) {
+      sql.insertWaitlistEntry.run(
+        entry.id,
+        entry.tierId,
+        entry.eventId,
+        entry.userId,
+        entry.status,
+        entry.joinedAt,
+        entry.offerExpiresAt ?? null,
+      );
+      return toWaitlistEntry(sql.findWaitlistEntry.get(entry.tierId, entry.userId));
+    },
+    async findWaitlistEntry(tierId, userId) {
+      return toWaitlistEntry(sql.findWaitlistEntry.get(tierId, userId));
+    },
+    async findWaitlistEntryById(id) {
+      return toWaitlistEntry(sql.findWaitlistEntryById.get(id));
+    },
+    async listWaitlistEntries(tierId) {
+      return sql.listWaitlistEntries.all(tierId).map(toWaitlistEntry);
+    },
+    async listWaitlistForUser(userId) {
+      return sql.listWaitlistForUser.all(userId).map(toWaitlistEntry);
+    },
+    async offerWaitlistEntry(entryId, offerExpiresAt) {
+      return sql.offerWaitlistEntry.run(offerExpiresAt, entryId).changes === 1;
+    },
+    async updateWaitlistEntry(entry) {
+      sql.updateWaitlistEntry.run(entry.status, entry.offerExpiresAt ?? null, entry.id);
+      return toWaitlistEntry(sql.findWaitlistEntryById.get(entry.id));
+    },
+    async listExpiredWaitlistOffers(nowIso) {
+      return sql.listExpiredWaitlistOffers.all(nowIso).map(toWaitlistEntry);
     },
 
     close() {

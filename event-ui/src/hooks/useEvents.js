@@ -3,14 +3,14 @@ import { listEvents } from '../api/api.js';
 
 // The list arrives one page at a time. loadMore asks for the next page and adds it to the end.
 // Loading is derived: if the result we hold is not for the current filters, we are loading.
-export function useEvents({ q, city, onlyAvailable, sort }) {
-  const key = [q, city, onlyAvailable, sort].join('|');
+export function useEvents({ q, city, from, to, maxPriceCents, onlyAvailable, sort }) {
+  const key = [q, city, from, to, maxPriceCents, onlyAvailable, sort].join('|');
   const [result, setResult] = useState({ key: null, events: [], total: 0, error: '' });
   const [more, setMore] = useState({ key: null, busy: false, error: '' });
 
   useEffect(() => {
     let ignore = false; // a slow, older answer must not overwrite a newer one
-    listEvents({ q, city, onlyAvailable, sort })
+    listEvents({ q, city, from, to, maxPriceCents, onlyAvailable, sort })
       .then(({ events, total }) => {
         if (!ignore) setResult({ key, events, total, error: '' });
       })
@@ -20,13 +20,13 @@ export function useEvents({ q, city, onlyAvailable, sort }) {
     return () => {
       ignore = true;
     };
-  }, [key, q, city, onlyAvailable, sort]);
+  }, [key, q, city, from, to, maxPriceCents, onlyAvailable, sort]);
 
   async function loadMore() {
     const requestedFor = key;
     setMore({ key, busy: true, error: '' });
     try {
-      const page = await listEvents({ q, city, onlyAvailable, sort, offset: result.events.length });
+      const page = await listEvents({ q, city, from, to, maxPriceCents, onlyAvailable, sort, offset: result.events.length });
       // Filters changed while we waited? Then this page belongs to an old list: drop it.
       setResult((current) =>
         current.key === requestedFor
