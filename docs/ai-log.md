@@ -39,6 +39,12 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What was wrong (or "nothing"):** In the Build 3 code, every DomainError came back as 400, so `SOLD_OUT` and `NOT_FOUND` would have had the wrong status; added one code-to-status map in `app.js`. The validation helpers lived privately inside `inventory.js`, so reusing them meant moving them to `src/domain/validation.js` rather than copying. Known gap left on purpose: two bookings at the same moment can both take the last seat (Build 5). _(My own review: add what you find when you read the code.)_
 - **Rules I was unsure about:** whether `venue` is required (kept optional, as in Build 2); whether a stranger paying someone else's booking should get 403 or 404 (chose 403 `FORBIDDEN`); added `unpublish`, `GET /api/events/:id` and `GET /api/bookings/:reference`, which the prompt did not list but S04 and the curl examples need.
 
+### Prompt 2: group review of Build 4 (docs/build-4.md)
+
+- **What I asked:** How to run the Build 4 API and check the create, publish, book and pay flow.
+- **What came back:** Steps to start the server, open /docs, and follow docs/api-examples.md with curl.
+- **What was wrong (or "nothing"):** The curl examples did not work in PowerShell, where curl is a different command and the multi-line examples need bash. I used the /docs page instead and signed up a test attendee (POST /api/auth/signup), which returned 201 Created with a token and no password in the reply. I also ran npm test, where the S02 to S07 API tests passed.
+
 ## Build 5
 
 ### Prompt 1: move to SQLite and reproduce the problem (docs/build-5.md)
