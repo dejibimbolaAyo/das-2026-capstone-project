@@ -14,6 +14,8 @@ export const DATABASE_PATH = process.env.DATABASE_PATH || DEFAULT_DATABASE_PATH;
 // AUTH_SECRET must be supplied through the environment variable and contain
 // at least 16 characters. Never commit the secret.
 export const AUTH_SECRET = process.env.AUTH_SECRET || undefined;
+// Signs QR ticket tokens. Must differ from AUTH_SECRET. Never commit it.
+export const TICKET_SECRET = process.env.TICKET_SECRET || undefined;
 // Select the caller identity mechanism. Build 9 bearer authentication
 // remains the default; x-user-id can be enabled for Build 4 compatibility.
 const identityModeValue = process.env.IDENTITY_MODE || 'bearer';
