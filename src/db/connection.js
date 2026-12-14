@@ -3,12 +3,14 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { up as addPasswordHash } from './migrations/001-password-hash.js';
 import { up as addBuild8Schema } from './migrations/002-build-8.js';
+import { up as addCheckin } from './migrations/003-checkin.js';
 
 const SCHEMA = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 
 const MIGRATIONS = [
   { version: 1, up: addPasswordHash },
   { version: 2, up: addBuild8Schema },
+  { version: 3, up: addCheckin }
 ];
 
 export const MEMORY = ':memory:';
