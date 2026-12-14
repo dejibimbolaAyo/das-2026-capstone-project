@@ -59,6 +59,7 @@ const toBooking = (row) =>
     holdUntil: row.hold_until,
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
+    checkedInAt: row.checked_in_at,
   });
 const toWaitlistEntry = (row) =>
   row &&
@@ -181,6 +182,10 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     findBookingByReference: db.prepare('SELECT * FROM bookings WHERE reference = ?'),
+        checkInBooking: db.prepare(
+      `UPDATE bookings SET status = 'checked_in', checked_in_at = ?
+       WHERE reference = ? AND status = 'paid'`,
+    ),
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC, rowid DESC'),
     listExpiredPendingBookings: db.prepare(
       `SELECT * FROM bookings
@@ -524,8 +529,12 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       );
       return findBooking(booking.reference);
     },
-    async findBookingByReference(reference) {
+        async findBookingByReference(reference) {
       return findBooking(reference);
+    },
+    async checkInBooking({ reference, checkedInAt }) {
+      // true only for the one call that actually changed the row
+      return sql.checkInBooking.run(checkedInAt, reference).changes === 1;
     },
     async listBookingsForUser(userId) {
       return sql.listBookingsForUser.all(userId).map(toBooking);
