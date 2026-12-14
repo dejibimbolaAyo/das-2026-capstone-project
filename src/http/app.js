@@ -4,7 +4,9 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
 import { Router } from './router.js';
+import { applySecurityHeaders } from './securityHeaders.js';
 
 const DEFAULT_PUBLIC_DIRECTORY = fileURLToPath(new URL('../../public/', import.meta.url));
 const CONTENT_TYPES = {
@@ -24,18 +26,25 @@ const CONTENT_TYPES = {
 // The one place where an error code becomes an HTTP status.
 // Any DomainError code not listed here is a 400.
 const STATUS_BY_CODE = {
+
   VALIDATION: 400,
   INVALID_JSON: 400,
   INVALID_PATH: 400,
+  INVALID: 400,
+  TOO_MANY_REQUESTS: 429,
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
+  BOOKING_EXPIRED: 410,
   PAYMENT_DECLINED: 402,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   EMAIL_TAKEN: 409,
+  ALREADY_CHECKED_IN: 409,
   SOLD_OUT: 409,
   INVALID_STATE: 409,
   INVALID_TRANSITION: 409,
+  EVENT_STARTED: 409,
+  REFUND_FAILED: 502,
 };
 
 function sendJson(response, status, body) {
@@ -43,8 +52,14 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-function sendError(response, status, code, message) {
-  sendJson(response, status, { error: { code, message } });
+function sendError(response, status, code, message, details = {}) {
+  const error = { code, message };
+
+  if (code === 'ALREADY_CHECKED_IN' && Object.keys(details).length > 0) {
+    Object.assign(error, details);
+  }
+
+  sendJson(response, status, { error });
 }
 
 async function readJsonBody(request) {
@@ -121,7 +136,14 @@ async function servePublicFile(response, pathname, publicDirectory, method) {
   }
 }
 
-export function createAppServer({ router = new Router(), publicDirectory = DEFAULT_PUBLIC_DIRECTORY } = {}) {
+export function createAppServer({
+  router = new Router(),
+  publicDirectory = DEFAULT_PUBLIC_DIRECTORY,
+  loginRateLimit = { limit: 10, windowMs: 15 * 60_000 },
+  checkinRateLimit = { limit: 30, windowMs: 60_000 },
+} = {}) {
+  const limitLogin = createRateLimiter(loginRateLimit);
+  const limitCheckin = createRateLimiter(checkinRateLimit);
   if (!router.match('GET', '/health')) {
     router.get('/health', () => ({ status: 200, body: { status: 'ok' } }));
   }
@@ -129,7 +151,21 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://localhost');
+
+      applySecurityHeaders(response, url.pathname);
       const route = router.match(request.method ?? 'GET', url.pathname);
+
+      const method = request.method ?? 'GET';
+      const clientIp = request.socket.remoteAddress ?? 'unknown';
+
+      if (method === 'POST' && url.pathname === '/api/auth/login') {
+        limitLogin(clientIp);
+      }
+
+      if (method === 'POST' && url.pathname === '/api/checkin') {
+        limitCheckin(clientIp);
+      }
+
       const body = await readJsonBody(request);
 
       if (route) {
@@ -149,7 +185,13 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
         return;
       }
       if (error instanceof DomainError) {
-        sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message);
+        sendError(
+          response,
+          STATUS_BY_CODE[error.code] ?? 400,
+          error.code,
+          error.message,
+          error.details,
+        );
         return;
       }
       sendError(response, 500, 'INTERNAL_ERROR', 'An unexpected error occurred');

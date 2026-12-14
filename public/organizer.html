@@ -1,0 +1,90 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Organizer Dashboard | Event Ticketing</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <a href="/">All events</a>
+      <button id="logout" type="button">Log out</button>
+    </header>
+
+    <main>
+      <h1>Organizer Dashboard</h1>
+      <p id="welcome" class="meta"></p>
+
+      <section class="card">
+        <h2>Create an event</h2>
+
+        <form id="event-form">
+          <div class="field">
+            <label for="title">Event title</label>
+            <input id="title" name="title" required maxlength="120">
+          </div>
+
+          <div class="field">
+            <label for="city">City</label>
+            <input id="city" name="city" required>
+          </div>
+
+          <div class="field">
+            <label for="venue">Venue</label>
+            <input id="venue" name="venue" required>
+          </div>
+
+          <div class="field">
+            <label for="startsAt">Event date and time</label>
+            <input id="startsAt" name="startsAt" type="datetime-local" required>
+          </div>
+
+          <button class="primary" type="submit">Create event</button>
+          <p id="event-message" class="error" role="alert"></p>
+        </form>
+      </section>
+
+      <section class="card section-spaced">
+        <h2>Add a ticket tier</h2>
+
+        <form id="tier-form">
+          <div class="field">
+            <label for="tier-event">Choose an event</label>
+            <select id="tier-event" name="eventId" required>
+              <option value="">Select an event</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="tier-name">Ticket name</label>
+            <input id="tier-name" name="name" required>
+          </div>
+
+          <div class="field">
+            <label for="tier-price">Price in naira</label>
+            <input id="tier-price" name="price" type="number" min="0" step="0.01" required>
+          </div>
+
+          <div class="field">
+            <label for="tier-capacity">Ticket capacity</label>
+            <input id="tier-capacity" name="capacity" type="number" min="1" step="1" required>
+          </div>
+
+          <button class="primary" type="submit">Add ticket tier</button>
+          <p id="tier-message" class="error" role="alert"></p>
+        </form>
+      </section>
+
+     <section class="content-spaced">
+        <h2>My events</h2>
+        <p id="status" class="status" role="status"></p>
+        <ul id="my-events" class="event-list"></ul>
+      </section>
+    </main>
+
+    <script type="module" src="/js/pages/organizer.js"></script>
+  </body>
+</html>

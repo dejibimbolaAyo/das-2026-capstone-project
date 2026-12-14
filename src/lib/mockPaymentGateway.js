@@ -1,45 +1,132 @@
-// A pretend payment provider. No real money moves.
-//
-// It never sees a card number. In a real shop the browser sends the card to the
-// provider and gets back a token; we only ever pass that token along.
-// For the mock, the token decides the outcome:
-//   'tok_success'  -> the charge succeeds
-//   'tok_declined' -> the charge is declined
-// Any other token is treated as declined as well.
-//
-// charge() is idempotent: a second successful call with the same key returns the
-// first charge instead of charging again. A declined attempt is not remembered,
-// so the attendee can try again with another card.
 
 import { newId } from '../domain/ids.js';
 
 export const SUCCESS_TOKEN = 'tok_success';
 export const DECLINED_TOKEN = 'tok_declined';
 
-export function createMockPaymentGateway({ delayMs = 0 } = {}) {
+export function createMockPaymentGateway({
+  delayMs = 0,
+  storage,
+} = {}) {
   const chargesByKey = new Map();
+  const chargesById = new Map();
+  const refundsByKey = new Map();
+  const refundedCentsByCharge = new Map();
+
   let chargeCount = 0;
+  let refundCount = 0;
+
+  async function delay() {
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+
+  async function findChargeById(chargeId) {
+    return storage
+      ? storage.findMockChargeById(chargeId)
+      : chargesById.get(chargeId);
+  }
+
+  async function findChargeByKey(idempotencyKey) {
+    return storage
+      ? storage.findMockChargeByKey(idempotencyKey)
+      : chargesByKey.get(idempotencyKey);
+  }
 
   return {
     async charge({ amountCents, paymentToken, idempotencyKey }) {
-      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await delay();
 
-      const previous = chargesByKey.get(idempotencyKey);
+      const previous = await findChargeByKey(idempotencyKey);
       if (previous) return previous;
 
       if (paymentToken !== SUCCESS_TOKEN) {
         return { status: 'declined', reason: 'Card declined' };
       }
 
-      chargeCount += 1;
-      const result = { status: 'succeeded', chargeId: `ch_${newId()}`, amountCents };
+      const result = {
+        status: 'succeeded',
+        chargeId: `ch_${newId()}`,
+        amountCents,
+      };
+
+      if (storage) {
+        const saved = await storage.saveMockCharge({
+          chargeId: result.chargeId,
+          idempotencyKey,
+          amountCents,
+        });
+
+        chargeCount += 1;
+        return saved;
+      }
+
       chargesByKey.set(idempotencyKey, result);
+      chargesById.set(result.chargeId, result);
+      chargeCount += 1;
+
       return result;
     },
 
-    // For tests: how many times money was actually taken.
+    async refund({ chargeId, amountCents, idempotencyKey }) {
+      await delay();
+
+      const previous = storage
+        ? await storage.findMockRefundByKey(idempotencyKey)
+        : refundsByKey.get(idempotencyKey);
+
+      if (previous) return previous;
+
+      const charge = await findChargeById(chargeId);
+
+      if (!charge) {
+        return { status: 'failed', reason: 'Charge not found' };
+      }
+
+      if (!Number.isSafeInteger(amountCents) || amountCents < 0) {
+        return { status: 'failed', reason: 'Invalid refund amount' };
+      }
+
+      if (storage) {
+        const result = await storage.createMockRefund({
+          refundId: `rf_${newId()}`,
+          chargeId,
+          idempotencyKey,
+          amountCents,
+        });
+
+        if (result.status === 'succeeded') refundCount += 1;
+        return result;
+      }
+
+      const alreadyRefunded = refundedCentsByCharge.get(chargeId) || 0;
+      const remaining = charge.amountCents - alreadyRefunded;
+
+      if (amountCents > remaining) {
+        return { status: 'failed', reason: 'Refund exceeds remaining charge' };
+      }
+
+      const result = {
+        status: 'succeeded',
+        refundId: `rf_${newId()}`,
+        chargeId,
+        amountCents,
+      };
+
+      refundsByKey.set(idempotencyKey, result);
+      refundedCentsByCharge.set(chargeId, alreadyRefunded + amountCents);
+      refundCount += 1;
+
+      return result;
+    },
+
     get chargeCount() {
       return chargeCount;
+    },
+
+    get refundCount() {
+      return refundCount;
     },
   };
 }

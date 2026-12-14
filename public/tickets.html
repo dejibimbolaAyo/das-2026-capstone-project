@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Tickets | Event Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">Event Ticketing</a>
+    <a href="/">All events</a>
+    <button id="logout" type="button">Log out</button>
+  </header>
+
+  <main>
+    <h1>My Tickets</h1>
+    <p id="welcome" class="meta"></p>
+
+    <p id="status" class="status" role="status">Loading your bookings...</p>
+
+    <ul id="bookings" class="event-list"></ul>
+    <section id="waitlist-section">
+      <h2>My Waitlist Offers</h2>
+      <p id="waitlist-status" class="status" role="status">
+        Loading your waitlist offers...
+      </p>
+      <ul id="waitlist-offers" class="event-list"></ul>
+    </section>
+  </main>
+
+  <script src="/js/qr.js"></script>
+  <script type="module" src="/js/pages/tickets.js"></script>
+</body>
+
+</html>

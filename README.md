@@ -61,13 +61,205 @@ The three hard problems arrive where you would expect: overselling in Build 5, a
 
 For every Build class, work on a branch named `build-N` (for example `build-2`), open a pull request into `main`, and merge it.
 
+
 ## Stack
+
+- **Frontend:** HTML, CSS and JavaScript (no framework).
+- **Backend:** Node.js 22.13 or newer, JavaScript API.
+- **Database:** SQLite.
+- **Tests:** Node.js built-in test runner.
+- **Dependencies:** `qrcode` for QR-code generation and `esbuild` for bundling the browser-side QR encoder.
+
+## Prerequisites
+
+- Node.js 22.13 or newer.
+- npm (included with Node.js).
+- Git.
+
+Check your installed versions:
+
+```bash
+node --version
+npm --version
+git --version
+```
+
+## Install dependencies
+
+After cloning the project and opening its folder, install the dependencies:
+
+```bash
+npm ci
+```
+
+The project uses the `package-lock.json` file to install the recorded dependency versions.
+
+## Environment configuration (Windows PowerShell)
+
+The application reads configuration from environment variables. It does not automatically load `.env` files.
+
+Before starting the server, configure two separate secrets:
+
+- `AUTH_SECRET`: at least 16 characters.
+- `TICKET_SECRET`: at least 32 characters.
+
+Generate and save unique secrets for your Windows user:
+
+```powershell
+$authSecret = node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+$ticketSecret = node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+
+[Environment]::SetEnvironmentVariable("AUTH_SECRET", $authSecret, "User")
+[Environment]::SetEnvironmentVariable("TICKET_SECRET", $ticketSecret, "User")
+
+Remove-Variable authSecret, ticketSecret
+```
+
+Open a new PowerShell terminal after setting these variables.
+
+Never share or commit actual secret values. Keep both secrets different. Changing a secret invalidates tokens signed with its previous value.
+
+## Run the application
+
+Open a new PowerShell terminal in the project folder and start the server:
+
+```powershell
+npm start
+```
+
+The application runs at `http://localhost:3000` by default.
+
+### Application pages
+
+| Page | URL |
+|---|---|
+| Event browsing | http://localhost:3000/ |
+| Event details | http://localhost:3000/event |
+| Login | http://localhost:3000/login |
+| Organizer dashboard | http://localhost:3000/organizer |
+| My tickets | http://localhost:3000/tickets |
+| Staff check-in | http://localhost:3000/checkin |
+| API documentation | http://localhost:3000/docs |
+| Health check | http://localhost:3000/health |
+
+### Run the automated tests
+
+Open a second PowerShell terminal in the project folder and run:
+
+```powershell
+npm test
+```
+
+The project currently has 264 passing tests across 52 suites.
+
+To stop the server, return to the terminal running `npm start` and press `Ctrl + C`.
+
+
+## Build 9: QR ticket and staff check-in demonstration
+
+Use the following steps to demonstrate the complete ticketing journey.
+
+1. **Organizer:** Log in with an organizer account, create an event, add a ticket tier and publish the event.
+2. **Attendee:** Register or log in with an attendee account, find the published event and book a ticket.
+3. **Payment:** Complete the mock payment using the successful test payment option.
+4. **QR ticket:** Open My Tickets (`/tickets`) and show the QR code generated for the paid booking.
+5. **Staff:** Log in with a staff account and open the check-in page (`/checkin`).
+6. **First scan:** Scan or enter the ticket code. The application should accept the valid ticket and record its check-in time.
+7. **Duplicate scan:** Submit the same ticket again. The application should reject it and show when it was first checked in.
+8. **Invalid ticket:** Demonstrate that an edited or forged ticket code is rejected.
+
+### Important demonstration notes
+
+- Payments are simulated. No real money is charged.
+- Only staff accounts can perform ticket check-in.
+- Refunded and cancelled bookings cannot be checked in.
+- A ticket can only be admitted once.
+- The mock payment gateway stores new charges and refunds in SQLite so they survive server restarts.
+- Existing payments whose gateway records were lost before persistent storage was introduced may not be refundable.
+
+### Security and deployment
+
+Before deploying the application:
+
+- Configure strong, unique `AUTH_SECRET` and `TICKET_SECRET` values.
+- Use HTTPS.
+- Protect and back up the SQLite database.
+- Review application logs for sensitive information.
+
+**Privileged account provisioning**
+
+Public signup only creates attendee accounts. Use the dedicated scripts below to create organizer and staff accounts.
+
+**Create an organizer account (PowerShell):**
+
+```powershell
+$env:ORGANIZER_NAME = "Organizer Name"
+$env:ORGANIZER_EMAIL = "organizer@example.com"
+$securePassword = Read-Host "Enter organizer password" -AsSecureString
+$env:ORGANIZER_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
+npm run create:organizer
+Remove-Item Env:ORGANIZER_NAME, Env:ORGANIZER_EMAIL, Env:ORGANIZER_PASSWORD
+Remove-Variable securePassword
+```
+
+**Create a staff account (PowerShell):**
+
+```powershell
+$env:STAFF_NAME = "Staff Name"
+$env:STAFF_EMAIL = "staff@example.com"
+$securePassword = Read-Host "Enter staff password" -AsSecureString
+$env:STAFF_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
+npm run create:staff
+Remove-Item Env:STAFF_NAME, Env:STAFF_EMAIL, Env:STAFF_PASSWORD
+Remove-Variable securePassword
+```
+
+Both scripts require passwords of at least 12 characters, hash passwords before storing them, and reject duplicate email addresses. Enter passwords only at the hidden prompt. Clear the temporary environment variables after running each script.
+
+- Consider shared rate-limit storage when running multiple server instances.
+
+See `docs/security-checklist.md` for the full security and deployment checklist.
+
+
+Open a second PowerShell terminal in the project folder and run:
+
+```powershell
+npm test
+```
+
+The test suite uses Node.js's built-in test runner. The project currently has 264 passing tests across 52 suites.
+
+To stop the server, return to the terminal running `npm start` and press `Ctrl + C`.
+
+
+The application reads configuration from environment variables. It does not automatically load `.env` files.
+
+Before starting the server, configure two separate secrets:
+
+- `AUTH_SECRET`: at least 16 characters.
+- `TICKET_SECRET`: at least 32 characters.
+
+Generate and save unique secrets for your Windows user:
+
+```powershell
+$authSecret = node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+$ticketSecret = node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+
+[Environment]::SetEnvironmentVariable("AUTH_SECRET", $authSecret, "User")
+[Environment]::SetEnvironmentVariable("TICKET_SECRET", $ticketSecret, "User")
+
+Remove-Variable authSecret, ticketSecret
+```
+
+Open a new PowerShell terminal after setting these variables. They will then be available when you start the application.
+
+Never share or commit the actual secret values. Keep `AUTH_SECRET` and `TICKET_SECRET` different. Changing either secret invalidates tokens signed with its previous value.
 
 - **Frontend:** HTML, CSS, JavaScript (no framework)
 - **Backend:** Node.js 22.13 or newer, JavaScript API
 - **Database:** SQLite
 - **Tests:** Node's built-in test runner
-- No outside packages are needed. Check your Node version with `node --version`.
+- **Dependencies:** `qrcode` for QR-code generation and `esbuild` for bundling the browser-side QR encoder. Install all project dependencies using `npm ci`.
 
 ## Build 1: run it
 
@@ -88,7 +280,12 @@ git clone https://github.com/dejibimbolaAyo/das-2026-capstone-project.git
 cd das-2026-capstone-project
 ```
 
-There is nothing to `npm install`. The project uses no outside packages.
+Install the project dependencies from the lockfile:
+
+```bash
+npm ci
+
+```
 
 ### 3. Run the demo
 

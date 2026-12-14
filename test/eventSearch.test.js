@@ -79,7 +79,9 @@ describe('event search', () => {
 
     it('rejects nonsense input', () => {
       assert.throws(() => filterEvents(summaries, { from: 'yesterday-ish' }), DomainError);
+      assert.throws(() => filterEvents(summaries, { to: 'not-a-date' }), DomainError);
       assert.throws(() => filterEvents(summaries, { maxPriceCents: -5 }), DomainError);
+      assert.throws(() => filterEvents(summaries, { maxPriceCents: 500.5 }), DomainError);
     });
   });
 

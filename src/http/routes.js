@@ -24,8 +24,18 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, authService, authSecret, now }) {
-  const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
+export function registerApiRoutes(router, {
+  eventService,
+  bookingService,
+  waitlistService,
+  authService,
+  checkinService,
+  authSecret,
+  repository,
+  now,
+}) {
+  const { optionalUser, requireUser, requireRole } =
+    createGuards({ authSecret, repository, now });
 
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
 
@@ -81,6 +91,45 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
   router.post('/api/bookings', async ({ request, body }) => ({
     status: 201,
     body: await bookingService.book(requireRole(request, 'attendee').id, body),
+  }));
+
+  // --- Check-in: staff only ---
+  router.post('/api/checkin', async ({ request, body }) => {
+    requireRole(request, 'staff');
+
+    return {
+      status: 200,
+      body: await checkinService.checkIn({
+        token: body?.token,
+        eventId: body?.eventId,
+      }),
+    };
+  });
+
+  // --- Waitlist: attendees only ---
+  router.post('/api/waitlist', async ({ request, body }) => ({
+    status: 201,
+    body: await waitlistService.join(
+      requireRole(request, 'attendee').id,
+      body,
+    ),
+  }));
+
+  router.get('/api/waitlist', async ({ request }) => ({
+    status: 200,
+    body: {
+      offers: await waitlistService.listMine(
+        requireRole(request, 'attendee').id,
+      ),
+    },
+  }));
+
+  router.post('/api/waitlist/:offerId/accept', async ({ request, params }) => ({
+    status: 200,
+    body: await waitlistService.accept(
+      requireRole(request, 'attendee').id,
+      params.offerId,
+    ),
   }));
 
   router.get('/api/bookings', async ({ request }) => ({

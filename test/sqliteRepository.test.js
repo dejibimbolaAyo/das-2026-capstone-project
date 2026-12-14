@@ -88,6 +88,246 @@ describe('SQLite repository', () => {
     assert.equal((await repository.findTier(tier.id)).sold, 0);
     repository.close();
   });
+
+  it('stores waitlist entries in FIFO order and stores offers', async () => {
+    const repository = createSqliteRepository();
+    const { events } = services(repository);
+    const { tier } = await publishedTier(events, { capacity: 1 });
+
+    const first = await repository.insertWaitlistEntry({
+      id: 'wait-1',
+      userId: 'ada',
+      tierId: tier.id,
+      quantity: 1,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: '2026-11-01T10:00:00.000Z',
+    });
+
+
+    it('creates a waitlist offer and holds its seats atomically', async () => {
+      const repository = createSqliteRepository();
+      const { events } = services(repository);
+      const { tier } = await publishedTier(events, { capacity: 2 });
+
+      const entry = await repository.insertWaitlistEntry({
+        id: 'wait-atomic-1',
+        userId: 'ada',
+        tierId: tier.id,
+        quantity: 2,
+        createdAt: '2026-11-01T10:00:00.000Z',
+        updatedAt: '2026-11-01T10:00:00.000Z',
+      });
+
+      const offer = {
+        id: 'offer-atomic-1',
+        entryId: entry.id,
+        tierId: tier.id,
+        quantity: 2,
+        status: 'offered',
+        createdAt: '2026-11-01T10:02:00.000Z',
+        expiresAt: '2026-11-01T10:12:00.000Z',
+      };
+
+      const created = await repository.createWaitlistOfferAndHoldSeats(
+        entry,
+        offer,
+      );
+
+      assert.equal(created.id, offer.id);
+      assert.equal(created.status, 'offered');
+
+      const updatedEntry = await repository.findWaitlistEntry(entry.id);
+      assert.equal(updatedEntry.status, 'offered');
+
+      const updatedTier = await repository.findTier(tier.id);
+      assert.equal(updatedTier.sold, 2);
+
+      repository.close();
+    });
+
+    const second = await repository.insertWaitlistEntry({
+      id: 'wait-2',
+      userId: 'grace',
+      tierId: tier.id,
+      quantity: 1,
+      createdAt: '2026-11-01T10:01:00.000Z',
+      updatedAt: '2026-11-01T10:01:00.000Z',
+    });
+
+    assert.equal(first.status, 'waiting');
+    assert.equal(second.status, 'waiting');
+
+    const queue = await repository.listWaitingEntriesForTier(tier.id);
+    assert.deepEqual(queue.map((entry) => entry.id), ['wait-1', 'wait-2']);
+
+    const offer = await repository.insertWaitlistOffer({
+      id: 'offer-1',
+      entryId: first.id,
+      tierId: tier.id,
+      quantity: 1,
+      createdAt: '2026-11-01T10:02:00.000Z',
+      expiresAt: '2026-11-01T10:12:00.000Z',
+    });
+
+    assert.equal(offer.status, 'offered');
+    assert.equal(offer.entryId, first.id);
+
+    const activeOffer = await repository.findActiveWaitlistOfferForTier(tier.id);
+    assert.equal(activeOffer.id, offer.id);
+
+    const userOffers = await repository.listWaitlistOffersForUser('ada');
+    assert.equal(userOffers.length, 1);
+    assert.equal(userOffers[0].id, offer.id);
+
+    repository.close();
+  });
+
+  it('expires a waitlist offer and releases its held seats only once', async () => {
+    const repository = createSqliteRepository();
+    const { events } = services(repository);
+    const { tier } = await publishedTier(events, { capacity: 2 });
+
+    const entry = await repository.insertWaitlistEntry({
+      id: 'wait-expiry-1',
+      userId: 'ada',
+      tierId: tier.id,
+      quantity: 1,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: '2026-11-01T10:00:00.000Z',
+    });
+
+
+
+    const reserved = await repository.reserveSeats(tier.id, 1);
+    assert.equal(reserved, true);
+
+    const offer = await repository.insertWaitlistOffer({
+      id: 'offer-expiry-1',
+      entryId: entry.id,
+      tierId: tier.id,
+      quantity: 1,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      expiresAt: '2026-11-01T10:10:00.000Z',
+    });
+
+    await repository.updateWaitlistEntry({
+      ...entry,
+      status: 'offered',
+      updatedAt: '2026-11-01T10:00:00.000Z',
+    });
+
+    const expired = await repository.expireWaitlistOfferAndReleaseSeats(
+      offer.id,
+      '2026-11-01T10:10:00.000Z',
+    );
+
+    assert.equal(expired.status, 'expired');
+
+    const updatedEntry = await repository.findWaitlistEntry(entry.id);
+    assert.equal(updatedEntry.status, 'expired');
+
+    const updatedTier = await repository.findTier(tier.id);
+    assert.equal(updatedTier.sold, 0);
+
+    const secondAttempt =
+      await repository.expireWaitlistOfferAndReleaseSeats(
+        offer.id,
+        '2026-11-01T10:11:00.000Z',
+      );
+
+    assert.equal(secondAttempt, null);
+
+    const finalTier = await repository.findTier(tier.id);
+    assert.equal(finalTier.sold, 0);
+
+    repository.close();
+  });
+
+  it('accepts a waitlist offer atomically and creates one pending booking', async () => {
+    const repository = createSqliteRepository();
+    const { events } = services(repository);
+    const { event, tier } = await publishedTier(events, { capacity: 2 });
+
+    const entry = await repository.insertWaitlistEntry({
+      id: 'wait-accept-1',
+      userId: 'ada',
+      tierId: tier.id,
+      quantity: 1,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: '2026-11-01T10:00:00.000Z',
+    });
+
+    const offer = await repository.createWaitlistOfferAndHoldSeats(entry, {
+      id: 'offer-accept-1',
+      entryId: entry.id,
+      tierId: tier.id,
+      quantity: 1,
+      status: 'offered',
+      createdAt: '2026-11-01T10:00:00.000Z',
+      expiresAt: '2026-11-01T10:10:00.000Z',
+    });
+
+    assert.equal(offer.status, 'offered');
+    assert.equal((await repository.findTier(tier.id)).sold, 1);
+
+    const booking = {
+      id: 'booking-accept-1',
+      reference: 'ACCEPT01',
+      userId: 'ada',
+      eventId: event.id,
+      tierId: tier.id,
+      quantity: 1,
+      amountCents: 500000,
+      status: 'pending',
+      createdAt: '2026-11-01T10:05:00.000Z',
+    };
+
+    // Another attendee must not be allowed to accept Ada's offer.
+    const unauthorized = await repository.acceptWaitlistOfferAndCreateBooking(
+      offer.id,
+      'grace',
+      { ...booking, id: 'booking-unauthorized', reference: 'UNAUTH01' },
+      '2026-11-01T10:05:00.000Z',
+    );
+
+    assert.equal(unauthorized, null);
+
+    const accepted = await repository.acceptWaitlistOfferAndCreateBooking(
+      offer.id,
+      'ada',
+      booking,
+      '2026-11-01T10:05:00.000Z',
+    );
+
+    assert.equal(accepted.reference, booking.reference);
+    assert.equal(accepted.status, 'pending');
+    assert.equal(accepted.amountCents, 500000);
+
+    const savedOffer = await repository.findWaitlistOffer(offer.id);
+    assert.equal(savedOffer.status, 'accepted');
+
+    const savedEntry = await repository.findWaitlistEntry(entry.id);
+    assert.equal(savedEntry.status, 'accepted');
+
+    // The seat was already held by the offer. It must not be reserved again.
+    assert.equal((await repository.findTier(tier.id)).sold, 1);
+
+    // A second acceptance must not create another booking.
+    const secondAttempt = await repository.acceptWaitlistOfferAndCreateBooking(
+      offer.id,
+      'ada',
+      { ...booking, id: 'booking-accept-2', reference: 'ACCEPT02' },
+      '2026-11-01T10:06:00.000Z',
+    );
+
+    assert.equal(secondAttempt, null);
+
+    const bookings = await repository.listBookingsForUser('ada');
+    assert.equal(bookings.length, 1);
+
+    repository.close();
+  });
+
 });
 
 describe('database constraints', () => {

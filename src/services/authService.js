@@ -8,7 +8,6 @@ import { requireText } from '../domain/validation.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { signToken } from '../lib/token.js';
 
-export const ROLES = ['attendee', 'organizer', 'staff'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const publicUser = ({ id, name, email, role }) => ({ id, name, email, role });
@@ -34,8 +33,8 @@ export function createAuthService({ repository, authSecret, now = Date.now, toke
       if (typeof password !== 'string' || password.length < 8 || password.length > 200) {
         throw new DomainError('VALIDATION', 'password must be 8 to 200 characters');
       }
-      const role = input.role ?? 'attendee';
-      if (!ROLES.includes(role)) throw new DomainError('VALIDATION', `role must be one of ${ROLES.join(', ')}`);
+      // Public registration must never grant privileged roles.
+      const role = 'attendee';
 
       if (await repository.findUserByEmail(email)) throw new DomainError('EMAIL_TAKEN', 'That email is already registered');
 
@@ -60,13 +59,19 @@ export function createAuthService({ repository, authSecret, now = Date.now, toke
 
       // The same error and message for an unknown email and a wrong password,
       // so nobody can use the form to find out who has an account.
-      if (!user || !ok) throw new DomainError('INVALID_CREDENTIALS', 'Wrong email or password');
+      if (!user || !ok || user.isActive === false) {
+        throw new DomainError('INVALID_CREDENTIALS', 'Wrong email or password');
+      }
       return issue(user);
     },
 
     async me(userId) {
       const user = await repository.findUserById(userId);
-      if (!user) throw new DomainError('UNAUTHENTICATED', 'Log in again');
+
+      if (!user || user.isActive === false) {
+        throw new DomainError('UNAUTHENTICATED', 'Log in again');
+      }
+
       return publicUser(user);
     },
   };
