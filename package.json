@@ -1,0 +1,14 @@
+{
+  "name": "event-ticketing-capstone",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "demo": "node scripts/demo.js",
+    "benchmark": "node scripts/benchmark-lookup.js"
+  },
+  "engines": { "node": ">=22.13.0" }
+}

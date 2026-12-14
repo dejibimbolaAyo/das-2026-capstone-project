@@ -60,3 +60,23 @@ You will add at least one entry in every build. It counts toward your grade.
 - Never commit secrets, passwords or `.env` files.
 - Money is stored as whole numbers of the smallest unit (kobo or cents), never as decimals.
 - You are responsible for every line of your project, including the lines the AI wrote.
+
+## Run the completed application
+
+Requires Node.js 22.13 or newer.
+
+```bash
+npm test
+npm start
+```
+
+Open `http://localhost:3000`. The app seeds a published demo event on first start. Create an account in the browser as an attendee, organizer or staff member to exercise each role. Organizer events can be created and published from the Organizer screen; attendees can reserve and pay with a mock 12–19 digit card number; staff can paste a signed ticket code into the check-in screen.
+
+Useful commands:
+
+```bash
+npm run demo
+npm run benchmark
+```
+
+The SQLite database is stored at `data/tickets.db` by default and is ignored by Git. Set `DB_PATH` to use another database and set `APP_SECRET` to a strong value outside development. See [docs/architecture.md](docs/architecture.md) for the system design and [docs/ai-log.md](docs/ai-log.md) for implementation review notes.
