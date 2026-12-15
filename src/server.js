@@ -21,6 +21,8 @@ export function createTicketingServer({
   paymentGateway = createMockPaymentGateway(),
   // The secret that signs login tokens. Tests pass their own.
   authSecret = AUTH_SECRET ?? randomBytes(32).toString("hex"),
+  // The secret that signs QR ticket tokens. Tests pass their own.
+  ticketSecret = TICKET_SECRET ?? randomBytes(32).toString("hex"),
   identityMode = 'bearer',
   now = () => new Date(),
   bookingService: suppliedBookingService,
