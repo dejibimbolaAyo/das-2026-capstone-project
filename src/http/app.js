@@ -141,9 +141,19 @@ export function createAppServer({
   publicDirectory = DEFAULT_PUBLIC_DIRECTORY,
   loginRateLimit = { limit: 10, windowMs: 15 * 60_000 },
   checkinRateLimit = { limit: 30, windowMs: 60_000 },
+  repository,
 } = {}) {
-  const limitLogin = createRateLimiter(loginRateLimit);
-  const limitCheckin = createRateLimiter(checkinRateLimit);
+  const limitLogin = createRateLimiter({
+    ...loginRateLimit,
+    keyPrefix: 'login',
+    consume: repository?.consumeRateLimit?.bind(repository),
+  });
+
+  const limitCheckin = createRateLimiter({
+    ...checkinRateLimit,
+    keyPrefix: 'checkin',
+    consume: repository?.consumeRateLimit?.bind(repository),
+  });
   if (!router.match('GET', '/health')) {
     router.get('/health', () => ({ status: 200, body: { status: 'ok' } }));
   }
@@ -159,11 +169,11 @@ export function createAppServer({
       const clientIp = request.socket.remoteAddress ?? 'unknown';
 
       if (method === 'POST' && url.pathname === '/api/auth/login') {
-        limitLogin(clientIp);
+        await limitLogin(clientIp);
       }
 
       if (method === 'POST' && url.pathname === '/api/checkin') {
-        limitCheckin(clientIp);
+        await limitCheckin(clientIp);
       }
 
       const body = await readJsonBody(request);

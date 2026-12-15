@@ -36,6 +36,23 @@ export function createMemoryRepository() {
     async findUserById(id) {
       return copy(users.get(id));
     },
+    async listManagedUsers() {
+      return [...users.values()]
+        .filter((user) => ['organizer', 'staff'].includes(user.role))
+        .sort((a, b) => a.email.localeCompare(b.email))
+        .map(copy);
+    },
+    async setUserActive(id, isActive) {
+      const user = users.get(id);
+
+      if (!user || !['organizer', 'staff'].includes(user.role)) {
+        return null;
+      }
+
+      const updatedUser = { ...user, isActive: Boolean(isActive) };
+      users.set(id, copy(updatedUser));
+      return copy(updatedUser);
+    },
 
     async insertEvent(event) {
       events.set(event.id, copy(event));

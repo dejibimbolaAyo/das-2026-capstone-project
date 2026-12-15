@@ -169,3 +169,15 @@ CREATE TABLE IF NOT EXISTS mock_refunds (
 
 CREATE INDEX IF NOT EXISTS mock_refunds_charge_id
 ON mock_refunds (charge_id);
+
+-- Build 11: Shared rate-limit counters for multiple server instances.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  bucket_key TEXT PRIMARY KEY,
+  request_count INTEGER NOT NULL
+    CHECK (typeof(request_count) = 'integer' AND request_count >= 1),
+  reset_at INTEGER NOT NULL
+    CHECK (typeof(reset_at) = 'integer')
+);
+
+CREATE INDEX IF NOT EXISTS rate_limits_reset_at
+ON rate_limits (reset_at);

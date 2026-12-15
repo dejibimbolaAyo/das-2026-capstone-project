@@ -55,6 +55,7 @@ export function createTicketingServer({
     now,
     onSeatsReleased: (tierId) => waitlistService.offerNext(tierId),
   });
+
   const checkinService = createCheckinService({
     repository,
     ticketSecret,
@@ -72,7 +73,7 @@ export function createTicketingServer({
     now,
   });
 
-  const server = createAppServer({ router });
+  const server = createAppServer({ router, repository });
 
   // Expose the maintenance runner for the real server.
   server.runMaintenance = createMaintenanceJob({
@@ -85,17 +86,41 @@ export function createTicketingServer({
   return server;
 }
 
-// The real server keeps its data in a SQLite file.
-export function startServer(port = PORT, databasePath = DATABASE_PATH) {
-  if (!TICKET_SECRET || TICKET_SECRET.length < 32) {
+// Validate production secrets before starting the real server.
+export function validateProductionSecrets({
+  authSecret,
+  ticketSecret,
+}) {
+  if (typeof authSecret !== 'string' || authSecret.length < 16) {
+    throw new Error(
+      'AUTH_SECRET must be set to a random secret of at least 16 characters',
+    );
+  }
+
+  if (typeof ticketSecret !== 'string' || ticketSecret.length < 32) {
     throw new Error(
       'TICKET_SECRET must be set to a random secret of at least 32 characters',
     );
   }
 
+  if (authSecret === ticketSecret) {
+    throw new Error(
+      'AUTH_SECRET and TICKET_SECRET must be different',
+    );
+  }
+}
+
+// The real server keeps its data in a SQLite file.
+export function startServer(port = PORT, databasePath = DATABASE_PATH) {
+  validateProductionSecrets({
+    authSecret: AUTH_SECRET,
+    ticketSecret: TICKET_SECRET,
+  });
+
   const repository = createSqliteRepository({ path: databasePath });
   const server = createTicketingServer({
     repository,
+    authSecret: AUTH_SECRET,
     ticketSecret: TICKET_SECRET,
   });
 
@@ -117,12 +142,6 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
   server.listen(port, () => {
     console.log(`Event ticketing server listening on port ${port}`);
     console.log(`Data is stored in ${databasePath}`);
-
-    if (!AUTH_SECRET) {
-      console.log(
-        'AUTH_SECRET is not set: logins end when the server restarts.',
-      );
-    }
   });
 
   const shutDown = () => server.close(() => process.exit(0));
@@ -133,6 +152,7 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
   return server;
 }
 
+// Start the server only when this file is executed directly.
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href

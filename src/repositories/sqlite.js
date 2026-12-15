@@ -107,6 +107,34 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       'SELECT * FROM users WHERE id = ?',
     ),
 
+    listManagedUsers: db.prepare(
+      "SELECT * FROM users WHERE role IN ('organizer', 'staff') ORDER BY email",
+    ),
+
+    setUserActive: db.prepare(
+      "UPDATE users SET is_active = ? WHERE id = ? AND role IN ('organizer', 'staff')",
+    ),
+    deleteExpiredRateLimits: db.prepare(
+      'DELETE FROM rate_limits WHERE reset_at <= ?',
+    ),
+
+    consumeRateLimit: db.prepare(`
+      INSERT INTO rate_limits (bucket_key, request_count, reset_at)
+      VALUES (?, 1, ?)
+      ON CONFLICT(bucket_key) DO UPDATE SET
+        request_count = CASE
+          WHEN rate_limits.reset_at <= ? THEN 1
+          ELSE rate_limits.request_count + 1
+        END,
+        reset_at = CASE
+          WHEN rate_limits.reset_at <= ? THEN excluded.reset_at
+          ELSE rate_limits.reset_at
+        END
+      WHERE rate_limits.reset_at <= ?
+         OR rate_limits.request_count < ?
+      RETURNING request_count
+    `),
+
     insertEvent: db.prepare(
       `INSERT INTO events (
         id, organizer_id, title, city, venue, starts_at, status
@@ -468,6 +496,14 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     },
 
     async findUserById(id) {
+      return toUser(sql.findUserById.get(id));
+    },
+    async listManagedUsers() {
+      return sql.listManagedUsers.all().map(toUser);
+    },
+    async setUserActive(id, isActive) {
+      const result = sql.setUserActive.run(isActive ? 1 : 0, id);
+      if (result.changes === 0) return null;
       return toUser(sql.findUserById.get(id));
     },
 
@@ -974,6 +1010,21 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
         db.exec('ROLLBACK');
         throw error;
       }
+    },
+
+    async consumeRateLimit(bucketKey, limit, windowMs, currentTime) {
+      sql.deleteExpiredRateLimits.run(currentTime);
+
+      const result = sql.consumeRateLimit.get(
+        bucketKey,
+        currentTime + windowMs,
+        currentTime,
+        currentTime,
+        currentTime,
+        limit,
+      );
+
+      return Boolean(result);
     },
 
     close() {

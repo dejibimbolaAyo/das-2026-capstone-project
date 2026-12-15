@@ -1,4 +1,4 @@
-// API-level tests: start the real server on a free port and talk to it with fetch.
+﻿// API-level tests: start the real server on a free port and talk to it with fetch.
 // One test (or more) for every acceptance criterion of S02 to S07.
 // Build 5: the whole suite runs twice, once per repository, so SQLite must
 // behave exactly like the in-memory version.
@@ -77,6 +77,24 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       gateway = createMockPaymentGateway();
       currentTime = new Date('2026-11-01T12:00:00.000Z');
       repository = makeRepository();
+
+      // Build 10: seed accounts so authenticated requests resolve
+      // against the repository, just as they do in production.
+      for (const [id, role] of [
+        [ORGANIZER, 'organizer'],
+        [ADA, 'attendee'],
+        [BAYO, 'attendee'],
+        [STAFF, 'staff'],
+      ]) {
+        await repository.insertUser({
+          id,
+          name: id,
+          email: `${id}@example.com`,
+          role,
+          passwordHash: null,
+          isActive: true,
+        });
+      }
 
       server = createTicketingServer({
         repository,

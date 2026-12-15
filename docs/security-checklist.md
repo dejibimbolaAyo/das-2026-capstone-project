@@ -13,7 +13,7 @@ and Booking Platform and identifies items that must be checked before deployment
 - [x] Server-side role checks protect organizer and staff operations.
 - [x] Provide dedicated scripts for creating organizer and staff accounts using environment variables.
 - [x] Hash privileged account passwords and reject duplicate email addresses during account creation.
-- [ ] Establish a secure process for managing, updating, and deactivating organizer and staff accounts.
+- [x] Establish a secure local process for listing, activating, and deactivating organizer and staff accounts; document trusted-operator access and session limitations.
 
 ## 2. Ticket token security
 
@@ -49,18 +49,25 @@ and Booking Platform and identifies items that must be checked before deployment
 - [x] Login requests have a per-IP rate limit.
 - [x] Check-in requests have a separate per-IP rate limit.
 - [x] Rate-limited requests receive HTTP 429.
-- [ ] Use shared rate-limit storage if the application is deployed across
-      multiple server instances.
+- [x] Use shared SQLite rate-limit storage across multiple server instances sharing the same database file; use a dedicated shared store for multi-host deployments.
+- [x] Test shared login and check-in rate limits across separate HTTP server instances.
 - [x] Apply a documentation-specific CSP to `/docs` and `/docs.html` to support Scalar's inline styles and jsDelivr connections; automated tests verify both paths.
 - [x] Manually verify the Scalar documentation page in the browser under the documentation-specific CSP.
 
 ## 5. Secrets and configuration
 
 - [x] AUTH_SECRET and TICKET_SECRET are separate configuration values.
-- [x] The production server requires TICKET_SECRET.
+- [x] The production server requires both AUTH_SECRET and TICKET_SECRET.
 - [x] The production server validates that TICKET_SECRET is at least 32 characters.
 - [x] .env.example documents the required configuration without real secrets.
+- [x] Validate that AUTH_SECRET is at least 16 characters.
+- [x] Validate that TICKET_SECRET is at least 32 characters.
+- [x] Reject identical AUTH_SECRET and TICKET_SECRET values.
+- [x] Require both secrets before production server startup.
 - [ ] Set strong, unique secrets in the deployment environment.
+- [x] Add Git ignore rules for environment files, databases, private keys, and certificate bundles.
+- [x] Verify that no real environment files, databases, or private-key files are tracked by Git.
+- [x] Keep .env.example tracked as a placeholder-only configuration template.
 - [ ] Never commit real secrets or production credentials.
 - [ ] Confirm that environment variables are loaded by the deployment process.
 
@@ -74,12 +81,13 @@ and Booking Platform and identifies items that must be checked before deployment
 - [x] Security-header tests pass.
 - [x] Memory and SQLite repository tests pass.
 - [x] Mock payment charges and refunds persist across server restarts.
+- [x] Production secret validation tests pass.
 
 ## 7. Final deployment checks
 
 Before deploying:
 
-- [x] Run npm test and confirm that all tests pass (264 passed, 0 failed).
+- [x] Run npm test and confirm that all tests pass (274 passed, 0 failed).
 - [ ] Configure production secrets outside the source code.
 - [ ] Verify that the database is stored securely and backed up.
 - [ ] Use HTTPS in production.

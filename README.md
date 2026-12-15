@@ -150,7 +150,7 @@ Open a second PowerShell terminal in the project folder and run:
 npm test
 ```
 
-The project currently has 264 passing tests across 52 suites.
+The project currently has 274 passing tests across 56 suites.
 
 To stop the server, return to the terminal running `npm start` and press `Ctrl + C`.
 
@@ -216,7 +216,9 @@ Remove-Variable securePassword
 
 Both scripts require passwords of at least 12 characters, hash passwords before storing them, and reject duplicate email addresses. Enter passwords only at the hidden prompt. Clear the temporary environment variables after running each script.
 
-- Consider shared rate-limit storage when running multiple server instances.
+- Login and check-in rate limits use separate counters stored in SQLite.
+- Multiple server instances sharing the same SQLite database file share the same counters.
+- For deployments across multiple machines, use a dedicated shared rate-limit store rather than relying on separate SQLite database files.
 
 See `docs/security-checklist.md` for the full security and deployment checklist.
 
@@ -227,12 +229,29 @@ Open a second PowerShell terminal in the project folder and run:
 npm test
 ```
 
-The test suite uses Node.js's built-in test runner. The project currently has 264 passing tests across 52 suites.
+The test suite uses Node.js's built-in test runner. The project currently has 274 passing tests across 56 suites.
 
 To stop the server, return to the terminal running `npm start` and press `Ctrl + C`.
 
 
 The application reads configuration from environment variables. It does not automatically load `.env` files.
+
+
+The server uses the following runtime environment variables:
+
+| Variable | Purpose | Default or requirement |
+|---|---|---|
+| `PORT` | HTTP server port | `3000` if not supplied |
+| `DATABASE_PATH` | SQLite database location | `./data/ticketing.db` |
+| `AUTH_SECRET` | Signs authentication tokens | Required; at least 16 characters |
+| `TICKET_SECRET` | Signs QR ticket tokens | Required; at least 32 characters and different from `AUTH_SECRET` |
+| `BOOKING_HOLD_MINUTES` | Unpaid booking hold duration | `15` minutes |
+| `WAITLIST_OFFER_MINUTES` | Waitlist offer duration | `10` minutes |
+
+For production deployment, configure these variables in the hosting provider's environment-variable or secrets settings. Do not rely on uploading a `.env` file: the application does not load one automatically. The hosting platform must make the variables available to the Node.js process when it runs `npm start`.
+
+Use securely generated, separate secret values for `AUTH_SECRET` and `TICKET_SECRET`. Configure `DATABASE_PATH` to point to persistent storage; the database must survive application restarts and redeployments. Back it up regularly.
+
 
 Before starting the server, configure two separate secrets:
 
@@ -374,3 +393,31 @@ npm run oversell   # 50 people try to book the last seat at the same moment
 `npm run oversell` runs the race twice. The Build 4 way (read the tier, check in JavaScript, then save) lets all 50 bookings through. The Build 5 way takes the seats with one atomic statement, `UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? <= capacity`, and only the request that changed a row gets the seat: 1 succeeds, 49 get `SOLD_OUT`. `test/oversell.test.js` proves it, and fails if the fix is removed.
 
 The server's database lives in `data/ticketing.db` (set `DATABASE_PATH` to use another file). Delete the `data/` folder to start again. The schema, with its PRIMARY KEY, FOREIGN KEY, UNIQUE and CHECK constraints, is in `src/db/schema.sql`.
+
+**Organizer and staff account management**
+
+Account status is managed locally by a trusted operator with access to the project environment and SQLite database. There is no public account-management API or organizer/staff management page.
+
+List organizer and staff accounts:
+
+```powershell
+npm run account:status -- list
+```
+
+Deactivate an account:
+
+```powershell
+npm run account:status -- organizer@example.com deactivate
+```
+
+Reactivate an account:
+
+```powershell
+npm run account:status -- organizer@example.com activate
+```
+
+Replace the example email with the exact account email. These commands also work for staff accounts. Verify the email and role before changing status.
+
+Inactive accounts cannot log in or access authenticated operations while inactive. Reactivation permits login again. An unexpired token issued before deactivation may become usable again after reactivation. This process does not guarantee permanent revocation of previously issued tokens.
+
+Run account-management commands only as a trusted operator in the server environment. Do not expose the scripts or database access to ordinary users.
