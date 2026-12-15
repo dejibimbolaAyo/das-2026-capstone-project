@@ -9,6 +9,7 @@ import { createSqliteRepository } from "./repositories/sqlite.js";
 import { createBookingService } from "./services/bookingService.js";
 import { createEventService } from "./services/eventService.js";
 import { createWaitlistService } from "./services/waitlistService.js";
+import { createCheckinService } from "./services/checkinService.js";
 import { AUTH_SECRET, TICKET_SECRET, DATABASE_PATH, PORT, IDENTITY_MODE } from "./config.js";
 import { createAuthService } from "./services/authService.js";
 
@@ -29,10 +30,12 @@ export function createTicketingServer({
   const waitlistService = suppliedWaitlistService ?? createWaitlistService({ repository, now });
   const bookingService = suppliedBookingService ?? createBookingService({ repository, paymentGateway, waitlistService, now });
   const authService = createAuthService({ repository, authSecret });
+  const checkinService = createCheckinService({ repository, ticketSecret, now });
   const router = registerApiRoutes(new Router(), {
     eventService,
     bookingService,
     waitlistService,
+    checkinService,
     authService,
     authSecret,
     identityMode,
@@ -65,6 +68,7 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
     bookingService,
     waitlistService,
     authSecret: AUTH_SECRET,
+    ticketSecret: TICKET_SECRET,
     identityMode: IDENTITY_MODE,
   });
   let expiryRunInProgress = false;
