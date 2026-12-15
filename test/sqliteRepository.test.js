@@ -103,48 +103,6 @@ describe('SQLite repository', () => {
       updatedAt: '2026-11-01T10:00:00.000Z',
     });
 
-
-    it('creates a waitlist offer and holds its seats atomically', async () => {
-      const repository = createSqliteRepository();
-      const { events } = services(repository);
-      const { tier } = await publishedTier(events, { capacity: 2 });
-
-      const entry = await repository.insertWaitlistEntry({
-        id: 'wait-atomic-1',
-        userId: 'ada',
-        tierId: tier.id,
-        quantity: 2,
-        createdAt: '2026-11-01T10:00:00.000Z',
-        updatedAt: '2026-11-01T10:00:00.000Z',
-      });
-
-      const offer = {
-        id: 'offer-atomic-1',
-        entryId: entry.id,
-        tierId: tier.id,
-        quantity: 2,
-        status: 'offered',
-        createdAt: '2026-11-01T10:02:00.000Z',
-        expiresAt: '2026-11-01T10:12:00.000Z',
-      };
-
-      const created = await repository.createWaitlistOfferAndHoldSeats(
-        entry,
-        offer,
-      );
-
-      assert.equal(created.id, offer.id);
-      assert.equal(created.status, 'offered');
-
-      const updatedEntry = await repository.findWaitlistEntry(entry.id);
-      assert.equal(updatedEntry.status, 'offered');
-
-      const updatedTier = await repository.findTier(tier.id);
-      assert.equal(updatedTier.sold, 2);
-
-      repository.close();
-    });
-
     const second = await repository.insertWaitlistEntry({
       id: 'wait-2',
       userId: 'grace',
@@ -178,6 +136,47 @@ describe('SQLite repository', () => {
     const userOffers = await repository.listWaitlistOffersForUser('ada');
     assert.equal(userOffers.length, 1);
     assert.equal(userOffers[0].id, offer.id);
+
+    repository.close();
+  });
+
+  it('creates a waitlist offer and holds its seats atomically', async () => {
+    const repository = createSqliteRepository();
+    const { events } = services(repository);
+    const { tier } = await publishedTier(events, { capacity: 2 });
+
+    const entry = await repository.insertWaitlistEntry({
+      id: 'wait-atomic-1',
+      userId: 'ada',
+      tierId: tier.id,
+      quantity: 2,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: '2026-11-01T10:00:00.000Z',
+    });
+
+    const offer = {
+      id: 'offer-atomic-1',
+      entryId: entry.id,
+      tierId: tier.id,
+      quantity: 2,
+      status: 'offered',
+      createdAt: '2026-11-01T10:02:00.000Z',
+      expiresAt: '2026-11-01T10:12:00.000Z',
+    };
+
+    const created = await repository.createWaitlistOfferAndHoldSeats(
+      entry,
+      offer,
+    );
+
+    assert.equal(created.id, offer.id);
+    assert.equal(created.status, 'offered');
+
+    const updatedEntry = await repository.findWaitlistEntry(entry.id);
+    assert.equal(updatedEntry.status, 'offered');
+
+    const updatedTier = await repository.findTier(tier.id);
+    assert.equal(updatedTier.sold, 2);
 
     repository.close();
   });
