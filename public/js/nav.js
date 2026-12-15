@@ -33,12 +33,10 @@ export function renderNavigation() {
       );
     }
 
-    if (user.role === 'organizer') {
+      if (user.role === 'organizer') {
       navigation.append(
-        el('a', {
-          href: '/organizer',
-          text: 'Organizer Dashboard',
-        }),
+        el('a', { href: '/organizer', text: 'Organizer Dashboard' }),
+        el('a', { href: '/checkin', text: 'Check-in' }),
       );
     }
 

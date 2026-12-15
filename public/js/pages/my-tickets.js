@@ -1,4 +1,4 @@
-import { listMyBookings, cancelBooking, listMyWaitlistOffers, acceptWaitlistOffer } from '../api.js';
+import { listMyBookings, cancelBooking, listMyWaitlistOffers, acceptWaitlistOffer, getTicket } from '../api.js';
 import { el, clear, formatMoney, formatDate, formatCountdown } from '../ui.js';
 import { renderNavigation } from '../nav.js';
 
@@ -140,6 +140,31 @@ function getRefundPreview(booking) {
   return { amountCents: 0, percentage: 0 };
 }
 
+function ticketSection(booking) {
+  const output = el('div', { class: 'ticket-code' });
+  const button = el('button', {
+    type: 'button',
+    text: 'Show ticket code',
+    onclick: async () => {
+      button.disabled = true;
+      try {
+        const ticket = await getTicket(booking.reference);
+        clear(output);
+        output.append(
+          el('p', { text: 'Show this code to staff at the door:' }),
+          el('textarea', { readonly: true, rows: 4, 'aria-label': 'Ticket code', text: ticket.code }),
+        );
+        // When public/js/qr.js is added, draw the QR image for ticket.code here.
+        button.remove();
+      } catch (error) {
+        status.textContent = error.message || 'Unable to load this ticket.';
+        button.disabled = false;
+      }
+    },
+  });
+  return [button, output];
+}
+
 function displayBooking(booking) {
   const event = booking.event || {};
   const details = [
@@ -176,6 +201,7 @@ function displayBooking(booking) {
     paid: 'Paid',
     cancelled: 'Cancelled',
     refunded: 'Refunded',
+    checked_in: 'Checked in',
   };
 
   details.push(
@@ -216,7 +242,7 @@ loadOffers();
     );
   }
 
-  if (bookingStatus === 'paid') {
+  if (bookingStatus === 'paid') {    details.push(...ticketSection(booking));
     const preview = getRefundPreview(booking);
 
     if (!preview) {

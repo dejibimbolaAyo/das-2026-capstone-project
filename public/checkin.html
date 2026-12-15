@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Check-in | Event Ticketing</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <a href="/">Find events</a>
+    </header>
+    <main>
+      <h1>Check-in</h1>
+      <p>Choose your event, then paste or scan a ticket code to admit a guest.</p>
+      <form id="checkin-form">
+        <div class="field">
+          <label for="event">Event</label>
+          <select id="event" name="event" required></select>
+        </div>
+        <div class="field">
+          <label for="code">Ticket code</label>
+          <textarea id="code" name="code" rows="4" required></textarea>
+        </div>
+        <button type="submit" class="primary">Check in</button>
+      </form>
+      <p id="result" role="status" class="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="/js/pages/checkin.js"></script>
+  </body>
+</html>

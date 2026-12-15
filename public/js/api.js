@@ -207,3 +207,15 @@ export async function acceptWaitlistOffer(offerId) {
     { method: 'POST' },
   );
 }
+// Tickets and check-in (Build 9)
+
+export async function getTicket(reference) {
+  return request(`/api/bookings/${encodeURIComponent(reference)}/ticket`);
+}
+
+export async function checkInTicket({ eventId, code }) {
+  return request('/api/checkin', {
+    method: 'POST',
+    body: { eventId, code },
+  });
+}
