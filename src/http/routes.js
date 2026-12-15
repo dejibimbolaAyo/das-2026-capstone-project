@@ -25,7 +25,7 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, waitlistService, authService, authSecret, identityMode = 'bearer', now }) {
+export function registerApiRoutes(router, { eventService, bookingService, waitlistService, checkinService, authService, authSecret, identityMode = 'bearer', now }) {
   const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
    // Build 4 uses x-user-id as temporary caller identity.
    // Later builds use verified bearer tokens and server-checked roles.
@@ -150,7 +150,19 @@ export function registerApiRoutes(router, { eventService, bookingService, waitli
     status: 200,
     body: await bookingService.cancel(getActor(request, 'attendee').id, params.reference),
   }));
+  // --- Tickets and check-in ---
+  // An attendee gets a signed QR code for their own paid booking.
+  router.get('/api/bookings/:reference/ticket', async ({ request, params }) => {
+    // getBooking already refuses bookings that belong to someone else.
+    const booking = await bookingService.getBooking(getActor(request, 'attendee').id, params.reference);
+    return { status: 200, body: checkinService.issueTicket(booking) };
+  });
 
+  // Staff scan a code at the door. Attendees get FORBIDDEN from the role check.
+  router.post('/api/checkin', async ({ request, body }) => {
+    getActor(request, 'organizer');
+    return { status: 200, body: await checkinService.checkIn(body) };
+  });
   return router;
 }
 
