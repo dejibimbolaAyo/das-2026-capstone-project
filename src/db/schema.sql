@@ -52,9 +52,37 @@ CREATE TABLE IF NOT EXISTS bookings (
   charge_id     TEXT,
   created_at    TEXT NOT NULL,
   paid_at       TEXT,
-  cancelled_at  TEXT
+  cancelled_at  TEXT,
+  refund_amount_cents INTEGER CHECK (refund_amount_cents IS NULL OR (typeof(refund_amount_cents) = 'integer' AND refund_amount_cents >= 0))
+);
+
+-- Entries stay persisted so FIFO order survives restarts. An active offer
+-- removes its entry from the waiting queue, preventing a second offer.
+CREATE TABLE IF NOT EXISTS waitlist_entries (
+  id          TEXT PRIMARY KEY,
+  tier_id     TEXT NOT NULL REFERENCES ticket_tiers (id) ON DELETE CASCADE,
+  user_id     TEXT NOT NULL REFERENCES users (id),
+  quantity    INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity BETWEEN 1 AND 10),
+  status      TEXT NOT NULL CHECK (status IN ('waiting', 'offered', 'accepted', 'expired')),
+  created_at  TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS waitlist_entries_active_user
+  ON waitlist_entries (tier_id, user_id) WHERE status IN ('waiting', 'offered');
+
+CREATE TABLE IF NOT EXISTS waitlist_offers (
+  id          TEXT PRIMARY KEY,
+  tier_id     TEXT NOT NULL REFERENCES ticket_tiers (id) ON DELETE CASCADE,
+  user_id     TEXT NOT NULL REFERENCES users (id),
+  entry_id    TEXT REFERENCES waitlist_entries (id),
+  quantity    INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity BETWEEN 1 AND 10),
+  status      TEXT NOT NULL CHECK (status IN ('offered', 'accepted', 'expired')),
+  offered_at  TEXT NOT NULL,
+  expires_at  TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS ticket_tiers_event_id ON ticket_tiers (event_id);
 CREATE INDEX IF NOT EXISTS bookings_tier_id ON bookings (tier_id);
 CREATE INDEX IF NOT EXISTS bookings_user_id ON bookings (user_id);
+CREATE INDEX IF NOT EXISTS waitlist_entries_tier_status ON waitlist_entries (tier_id, status, created_at);
+CREATE INDEX IF NOT EXISTS waitlist_offers_user_id ON waitlist_offers (user_id, offered_at);

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../src/db/connection.js';
 import { createMockPaymentGateway } from '../src/lib/mockPaymentGateway.js';
 import { createSqliteRepository } from '../src/repositories/sqlite.js';
@@ -26,6 +27,35 @@ async function publishedTier(events, tier = {}) {
 }
 
 describe('SQLite repository', () => {
+  it('migrates an existing bookings table and adds the waitlist tables safely', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ticketing-migration-'));
+    const path = join(directory, 'legacy.db');
+    try {
+      const legacy = new DatabaseSync(path);
+      legacy.exec(`
+        CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT, email TEXT UNIQUE, role TEXT);
+        CREATE TABLE events (id TEXT PRIMARY KEY, organizer_id TEXT, title TEXT, city TEXT, venue TEXT, starts_at TEXT, status TEXT);
+        CREATE TABLE ticket_tiers (id TEXT PRIMARY KEY, event_id TEXT, name TEXT, price_cents INTEGER, capacity INTEGER, sold INTEGER DEFAULT 0);
+        CREATE TABLE bookings (
+          id TEXT PRIMARY KEY, reference TEXT UNIQUE, user_id TEXT, event_id TEXT, tier_id TEXT,
+          quantity INTEGER, amount_cents INTEGER, status TEXT, charge_id TEXT, created_at TEXT,
+          paid_at TEXT, cancelled_at TEXT
+        );
+      `);
+      legacy.close();
+
+      const migrated = openDatabase(path);
+      const bookingColumns = migrated.prepare('PRAGMA table_info(bookings)').all().map(({ name }) => name);
+      const tables = migrated.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(({ name }) => name);
+      assert.ok(bookingColumns.includes('refund_amount_cents'));
+      assert.ok(tables.includes('waitlist_entries'));
+      assert.ok(tables.includes('waitlist_offers'));
+      migrated.close();
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('keeps its data after the database is closed and opened again (a server restart)', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'ticketing-'));
     const path = join(directory, 'ticketing.db');

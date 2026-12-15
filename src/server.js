@@ -9,6 +9,8 @@ import { createBookingService } from './services/bookingService.js';
 import { createEventService } from './services/eventService.js';
 import { AUTH_SECRET, DATABASE_PATH, PORT } from './config.js';
 import { createAuthService } from './services/authService.js';
+import { clock as defaultClock } from './lib/clock.js';
+import { runExpiry } from './lib/jobs.js';
 
 // The one place where the layers are wired together. Tests call this too, and
 // can pass in their own repository or payment gateway. With no repository, it
@@ -16,14 +18,29 @@ import { createAuthService } from './services/authService.js';
 export function createTicketingServer({
   repository = createSqliteRepository(),
   paymentGateway = createMockPaymentGateway(),
+  clock = defaultClock,
   // The secret that signs login tokens. Tests pass their own.
   authSecret = AUTH_SECRET ?? randomBytes(32).toString('hex'),
 } = {}) {
   const eventService = createEventService({ repository });
-  const bookingService = createBookingService({ repository, paymentGateway });
+  const bookingService = createBookingService({ repository, paymentGateway, clock });
   const authService = createAuthService({ repository, authSecret });
-  const router = registerApiRoutes(new Router(), { eventService, bookingService, authService, authSecret });
-  return createAppServer({ router });
+  const router = registerApiRoutes(new Router(), {
+    eventService,
+    bookingService,
+    authService,
+    authSecret,
+    now: () => clock.now().getTime(),
+  });
+  const server = createAppServer({ router });
+  const expiryTimer = setInterval(() => {
+    void runExpiry(clock.now(), { bookingService }).catch((error) => {
+      console.error('Booking expiry job failed:', error);
+    });
+  }, 60_000);
+  expiryTimer.unref();
+  server.once('close', () => clearInterval(expiryTimer));
+  return server;
 }
 
 // The real server keeps its data in a SQLite file, so it survives a restart.
