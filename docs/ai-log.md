@@ -3,18 +3,24 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 1
+
+### Prompt 1: Build 1 code walkthrough and verification
+- **What I asked:** I asked an AI assistant to help me walk through the Build 1 code, explain the demo and benchmark results, and get the project ready for submission.
+- **What came back:** It explained the booking demo, the FIFO waitlist, and why a Map has faster average lookup than `Array.find()`. It also helped me check the project branch and review the submission requirements.
+- **What was wrong (or "nothing"):** Initially, it told me to run `npm test`. However, Build 1 did not have a test script configured. After checking the available scripts with `npm run`, I confirmed that only `demo` and `benchmark` were available, so I adjusted the steps accordingly.
+
 ## Build 2
 
-### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+### Prompt 1: Build 2 requirements and implementation review
+- **What I asked:** I asked an AI assistant to help me understand and verify the Build 2 requirements, including event search, filtering by city, date, price and availability, sorting, manual merge sort, event publishing rules, and automated tests.
+- **What came back:** The assistant reviewed the existing `eventSearch.js`, `sorting.js`, `inventory.js`, and related test files and explained how the implementation satisfied the requirements.
+- **What was wrong (or "nothing"):** The S04 acceptance criteria in `docs/build-2.md` were incomplete and still contained a placeholder. I added three criteria covering successful publishing, preventing publication without ticket tiers, and hiding draft events from the public list.
 
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
-
+### Prompt 2: Code review, documentation and test verification
+- **What I asked:** I asked an AI assistant to check the Build 2 implementation against `docs/build-2.md` and `docs/milestones.md`, identify missing requirements, help complete the S04 acceptance criteria, and verify the automated tests.
+- **What came back:** The assistant reviewed the event search, sorting, inventory, and test files, helped complete the S04 documentation, and verified the project using `npm test`. All 194 tests passed across 44 test suites.
+- **What was wrong (or "nothing"):** The initial review mistakenly treated the absence of `unpublishEvent()` in the domain inventory file as a Build 2 issue. The Build 4 documentation clarified that unpublishing was added later, so no unnecessary changes were made to the Build 2 implementation.
 ## Build 3
 
 ### Prompt 1: Build 3 prompt (docs/build-3.md)
@@ -43,4 +49,3 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What came back:** `reserveSeats` and `releaseSeats` in both repositories, `bookingService.book` using `reserveSeats` instead of read-check-write, `cancel` using `releaseSeats`, and the oversell test. Demo before: 50 succeeded, 59 bookings for 10 seats. After: 1 succeeded, 49 `SOLD_OUT`, 10 bookings for 10 seats.
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
-
