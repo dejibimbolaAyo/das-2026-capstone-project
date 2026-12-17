@@ -94,6 +94,19 @@ export function createEventService({ repository }) {
       return withTiers(await repository.updateEvent({ ...event, status: 'draft' }));
     },
 
+    async assignStaff(actorId, eventId, input) {
+      const organizerId = requireActor(actorId);
+      await getOwnEvent(organizerId, eventId);
+      const { userId } = requireObject(input);
+      const staffId = requireText(userId, 'userId');
+      const staffUser = await repository.findUserById(staffId);
+      if (!staffUser || staffUser.role !== 'staff') {
+        throw new DomainError('FORBIDDEN', 'Only an existing staff account can be assigned');
+      }
+      await repository.assignEventStaff(eventId, staffId);
+      return { eventId, userId: staffId, assigned: true };
+    },
+
     // Drafts are only visible to their organizer. To anyone else they do not exist.
     async getEvent(actorId, eventId) {
       const event = await getEvent(eventId);

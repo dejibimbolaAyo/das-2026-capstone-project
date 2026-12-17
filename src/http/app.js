@@ -5,6 +5,7 @@ import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
 import { Router } from './router.js';
+import { createRateLimiter } from './rateLimit.js';
 
 const DEFAULT_PUBLIC_DIRECTORY = fileURLToPath(new URL('../../public/', import.meta.url));
 const CONTENT_TYPES = {
@@ -36,7 +37,23 @@ const STATUS_BY_CODE = {
   SOLD_OUT: 409,
   INVALID_STATE: 409,
   INVALID_TRANSITION: 409,
+  ALREADY_USED: 409,
+  INVALID_TICKET: 401,
+  NOT_SOLD_OUT: 409,
+  ALREADY_ON_WAITLIST: 409,
+  OFFER_EXPIRED: 409,
+  BOOKING_EXPIRED: 409,
 };
+
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'",
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'geolocation=(), camera=()',
+};
+
+const RATE_LIMITED_ENDPOINTS = new Set(['POST /api/checkins', 'POST /api/auth/login']);
 
 function sendJson(response, status, body) {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
@@ -121,14 +138,29 @@ async function servePublicFile(response, pathname, publicDirectory, method) {
   }
 }
 
-export function createAppServer({ router = new Router(), publicDirectory = DEFAULT_PUBLIC_DIRECTORY } = {}) {
+export function createAppServer({
+  router = new Router(),
+  publicDirectory = DEFAULT_PUBLIC_DIRECTORY,
+  rateLimiter = createRateLimiter(),
+} = {}) {
   if (!router.match('GET', '/health')) {
     router.get('/health', () => ({ status: 200, body: { status: 'ok' } }));
   }
 
   return createServer(async (request, response) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.setHeader(name, value);
     try {
       const url = new URL(request.url, 'http://localhost');
+      const method = request.method ?? 'GET';
+      if (RATE_LIMITED_ENDPOINTS.has(`${method} ${url.pathname}`)) {
+        const key = `${url.pathname}:${request.socket.remoteAddress ?? 'unknown'}`;
+        const result = rateLimiter(key);
+        if (!result.allowed) {
+          response.setHeader('Retry-After', String(result.retryAfter));
+          sendError(response, 429, 'RATE_LIMITED', 'Too many requests. Try again later.');
+          return;
+        }
+      }
       const route = router.match(request.method ?? 'GET', url.pathname);
       const body = await readJsonBody(request);
 

@@ -24,7 +24,7 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, authService, authSecret, now }) {
+export function registerApiRoutes(router, { eventService, bookingService, authService, ticketService, checkinService, authSecret, now }) {
   const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
 
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
@@ -77,6 +77,24 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
     body: await eventService.unpublishEvent(requireRole(request, 'organizer').id, params.id),
   }));
 
+  router.post('/api/events/:id/staff', async ({ request, params, body }) => ({
+    status: 201,
+    body: await eventService.assignStaff(requireRole(request, 'organizer').id, params.id, body),
+  }));
+
+  router.post('/api/events/:eventId/tiers/:tierId/waitlist', async ({ request, params, body }) => ({
+    status: 201,
+    body: await bookingService.joinWaitlist(requireRole(request, 'attendee').id, params.eventId, params.tierId, body),
+  }));
+  router.get('/api/waitlist', async ({ request }) => ({
+    status: 200,
+    body: { offers: await bookingService.listMyWaitlistOffers(requireRole(request, 'attendee').id) },
+  }));
+  router.post('/api/waitlist/offers/:offerId/accept', async ({ request, params }) => ({
+    status: 201,
+    body: await bookingService.acceptWaitlistOffer(requireRole(request, 'attendee').id, params.offerId),
+  }));
+
   // --- Bookings: attendees only, and only their own ---
   router.post('/api/bookings', async ({ request, body }) => ({
     status: 201,
@@ -101,6 +119,16 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
   router.post('/api/bookings/:reference/cancel', async ({ request, params }) => ({
     status: 200,
     body: await bookingService.cancel(requireRole(request, 'attendee').id, params.reference),
+  }));
+
+  router.post('/api/bookings/:reference/ticket', async ({ request, params }) => ({
+    status: 200,
+    body: await ticketService.issue(requireRole(request, 'attendee').id, params.reference),
+  }));
+
+  router.post('/api/checkins', async ({ request, body }) => ({
+    status: 200,
+    body: await checkinService.checkIn(requireRole(request, 'staff').id, body?.token),
   }));
 
   return router;
