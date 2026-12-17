@@ -16,9 +16,13 @@ const ADA = 'ada';
 const BAYO = 'bayo';
 
 const SECRET = 'test-secret-test-secret';
+const TICKET_SECRET = 'test-ticket-secret-test-ticket-secret';
 // Every name in these tests becomes a user with a signed token. Names starting
 // with "org" are organizers, the rest are attendees.
-const tokenFor = (user) => signToken({ sub: user, role: user.startsWith('org') ? 'organizer' : 'attendee' }, SECRET);
+const tokenFor = (user) => signToken({
+  sub: user,
+  role: user.startsWith('org') ? 'organizer' : user.startsWith('staff') ? 'staff' : 'attendee',
+}, SECRET);
 
 const REPOSITORIES = { memory: createMemoryRepository, sqlite: createSqliteRepository };
 
@@ -27,12 +31,14 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
     let server;
     let baseUrl;
     let gateway;
+    let repository;
 
     // A fresh server for every test, so no test depends on another.
     beforeEach(async () => {
       if (server) await new Promise((resolve) => server.close(resolve));
       gateway = createMockPaymentGateway();
-      server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway, authSecret: SECRET });
+      repository = makeRepository();
+      server = createTicketingServer({ repository, paymentGateway: gateway, authSecret: SECRET, ticketSecret: TICKET_SECRET });
       await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(0, '127.0.0.1', resolve);
@@ -350,7 +356,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       it('two pay requests at the same moment still charge only once', async () => {
         const slowGateway = createMockPaymentGateway({ delayMs: 20 });
         await new Promise((resolve) => server.close(resolve));
-        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway, authSecret: SECRET });
+        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway, authSecret: SECRET, ticketSecret: TICKET_SECRET });
         await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
         baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -373,6 +379,30 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       });
     });
 
+    describe('S14-S15 ticket and check-in API', () => {
+      it('issues only to the paid booking owner and accepts one assigned staff scan', async () => {
+        const { event, tier } = await publishedEventWithTier({ capacity: 2 });
+        const booking = (await book(ADA, tier.id, 1)).body;
+        assertError(await call('POST', `/api/bookings/${booking.reference}/ticket`, { user: ADA }), 409, 'INVALID_STATE');
+        await pay(ADA, booking.reference);
+        assertError(await call('POST', `/api/bookings/${booking.reference}/ticket`, { user: BAYO }), 403, 'FORBIDDEN');
+        const issued = await call('POST', `/api/bookings/${booking.reference}/ticket`, { user: ADA });
+        assert.equal(issued.status, 200);
+        assert.equal(typeof issued.body.token, 'string');
+
+        await repository.insertUser({ id: 'staff-door', name: 'Door staff', email: 'door@example.test', role: 'staff', passwordHash: 'test-hash' });
+        assert.equal((await call('POST', `/api/events/${event.id}/staff`, {
+          user: ORGANIZER,
+          body: { userId: 'staff-door' },
+        })).status, 201);
+        const checkedIn = await call('POST', '/api/checkins', { user: 'staff-door', body: { token: issued.body.token } });
+        assert.equal(checkedIn.status, 200);
+        assert.equal(checkedIn.body.status, 'checked_in');
+        assert.equal(checkedIn.body.eventId, event.id);
+        assertError(await call('POST', '/api/checkins', { user: 'staff-door', body: { token: issued.body.token } }), 409, 'ALREADY_USED');
+      });
+    });
+
     describe('cancel an unpaid booking', () => {
       it('cancels a pending booking and frees its seats', async () => {
         const { event, tier } = await publishedEventWithTier({ capacity: 3 });
@@ -382,15 +412,24 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
-      it('refuses to cancel a paid booking for now, and a booking twice', async () => {
+            it('cancels a paid booking with a refund, and cancelling twice is idempotent', async () => {
         const { tier } = await publishedEventWithTier({ capacity: 3 });
         const paid = (await book(ADA, tier.id, 1)).body;
         await pay(ADA, paid.reference);
-        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_STATE');
+
+        const first = await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assert.equal(first.body.status, 'refunded');
+        assert.equal(typeof first.body.refundAmountCents, 'number');
+
+        const second = await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assert.equal(second.body.status, 'refunded');
+        assert.equal(second.body.refundAmountCents, first.body.refundAmountCents);
 
         const pending = (await book(ADA, tier.id, 1)).body;
-        await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
-        assertError(await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA }), 409, 'INVALID_TRANSITION');
+        const firstCancel = await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
+        assert.equal(firstCancel.body.status, 'cancelled');
+        const secondCancel = await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
+        assert.equal(secondCancel.body.status, 'cancelled');
       });
 
       it("refuses to cancel someone else's booking", async () => {

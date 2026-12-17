@@ -10,6 +10,7 @@ import { hashPassword, verifyPassword } from '../src/lib/password.js';
 import { signToken, verifyToken } from '../src/lib/token.js';
 
 const SECRET = 'test-secret-test-secret';
+const TICKET_SECRET = 'test-ticket-secret-test-ticket-secret';
 
 describe('password hashing', () => {
   it('verifies the right password and refuses a wrong one', async () => {
@@ -73,7 +74,7 @@ for (const [name, makeRepository] of Object.entries({ memory: createMemoryReposi
     beforeEach(async () => {
       if (server) await new Promise((resolve) => server.close(resolve));
       nowMs = Date.now();
-      server = createTicketingServer({ repository: makeRepository(), authSecret: SECRET });
+      server = createTicketingServer({ repository: makeRepository(), authSecret: SECRET, ticketSecret: TICKET_SECRET });
       await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(0, '127.0.0.1', resolve);

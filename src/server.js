@@ -9,21 +9,47 @@ import { createBookingService } from './services/bookingService.js';
 import { createEventService } from './services/eventService.js';
 import { AUTH_SECRET, DATABASE_PATH, PORT } from './config.js';
 import { createAuthService } from './services/authService.js';
+import { createTicketService } from './services/ticketService.js';
+import { createCheckinService } from './services/checkinService.js';
+import { runExpiry } from './lib/jobs.js';
 
 // The one place where the layers are wired together. Tests call this too, and
 // can pass in their own repository or payment gateway. With no repository, it
 // uses an empty SQLite database in memory.
 export function createTicketingServer({
-  repository = createSqliteRepository(),
-  paymentGateway = createMockPaymentGateway(),
+  repository,
+  paymentGateway,
   // The secret that signs login tokens. Tests pass their own.
   authSecret = AUTH_SECRET ?? randomBytes(32).toString('hex'),
+  ticketSecret = process.env.TICKET_SECRET,
 } = {}) {
-  const eventService = createEventService({ repository });
-  const bookingService = createBookingService({ repository, paymentGateway });
-  const authService = createAuthService({ repository, authSecret });
-  const router = registerApiRoutes(new Router(), { eventService, bookingService, authService, authSecret });
-  return createAppServer({ router });
+  if (typeof ticketSecret !== 'string' || ticketSecret.length === 0) {
+    throw new Error('TICKET_SECRET is required to start the ticketing server; set it in the environment.');
+  }
+  const activeRepository = repository ?? createSqliteRepository();
+  const activePaymentGateway = paymentGateway ?? createMockPaymentGateway();
+  const eventService = createEventService({ repository: activeRepository });
+  const bookingService = createBookingService({ repository: activeRepository, paymentGateway: activePaymentGateway });
+  const authService = createAuthService({ repository: activeRepository, authSecret });
+  const ticketService = createTicketService({ repository: activeRepository, ticketSecret });
+  const checkinService = createCheckinService({ repository: activeRepository, ticketSecret });
+  const router = registerApiRoutes(new Router(), {
+    eventService,
+    bookingService,
+    authService,
+    ticketService,
+    checkinService,
+    authSecret,
+  });
+  const server = createAppServer({ router });
+  const expiryTimer = setInterval(() => {
+    void runExpiry(new Date(), { bookingService }).catch((error) => {
+      console.error('Booking expiry job failed:', error);
+    });
+  }, 60_000);
+  expiryTimer.unref();
+  server.once('close', () => clearInterval(expiryTimer));
+  return server;
 }
 
 // The real server keeps its data in a SQLite file, so it survives a restart.

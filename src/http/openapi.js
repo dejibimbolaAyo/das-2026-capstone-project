@@ -52,6 +52,7 @@ export const openApiDocument = {
     { name: 'Accounts', description: 'Sign up, log in and say who you are.' },
     { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
     { name: 'Bookings', description: 'Attendees book, pay and cancel. Only the person who made a booking can see or change it.' },
+    { name: 'Tickets', description: 'Issue signed ticket credentials and check attendees in.' },
     { name: 'System' },
   ],
   paths: {
@@ -237,6 +238,74 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/events/{id}/staff': {
+      post: {
+        tags: ['Tickets'],
+        summary: 'Assign event staff',
+        description: 'Only the organizer who owns the event can assign an existing staff account.',
+        operationId: 'assignEventStaff',
+        security: asUser,
+        parameters: [eventIdParam],
+        requestBody: { required: true, ...json({ type: 'object', required: ['userId'], properties: { userId: { type: 'string' } } }) },
+        responses: {
+          201: { description: 'The staff assignment.', ...json(ref('EventStaffAssignment')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+        },
+      },
+    },
+    '/api/events/{eventId}/tiers/{tierId}/waitlist': {
+      post: {
+        tags: ['Bookings'],
+        summary: 'Join a sold-out tier waitlist',
+        operationId: 'joinWaitlist',
+        security: asUser,
+        parameters: [
+          { name: 'eventId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'tierId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: { required: true, ...json({ type: 'object', required: ['quantity'], properties: { quantity: { type: 'integer', minimum: 1, maximum: 10 } } }) },
+        responses: {
+          201: { description: 'The new FIFO waitlist entry.', ...json(ref('WaitlistEntry')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The tier is available or the attendee is already waiting.', ['NOT_SOLD_OUT', 'ALREADY_ON_WAITLIST']),
+        },
+      },
+    },
+    '/api/waitlist': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'List my waitlist offers',
+        operationId: 'listMyWaitlistOffers',
+        security: asUser,
+        responses: {
+          200: { description: 'Your waitlist offers.', ...json({ type: 'object', properties: { offers: { type: 'array', items: ref('WaitlistOffer') } } }) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+    },
+    '/api/waitlist/offers/{offerId}/accept': {
+      post: {
+        tags: ['Bookings'],
+        summary: 'Accept a waitlist offer',
+        operationId: 'acceptWaitlistOffer',
+        security: asUser,
+        parameters: [{ name: 'offerId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          201: { description: 'The pending booking created from the offer.', ...json(ref('Booking')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The offer has expired or is no longer available.', ['OFFER_EXPIRED', 'INVALID_STATE']),
+        },
+      },
+    },
     '/api/bookings': {
       get: {
         tags: ['Bookings'],
@@ -329,6 +398,40 @@ export const openApiDocument = {
           403: errors.forbidden,
           404: errors.notFound,
           409: errorResponse('The booking is paid or already cancelled.', ['INVALID_STATE', 'INVALID_TRANSITION']),
+        },
+      },
+    },
+    '/api/bookings/{reference}/ticket': {
+      post: {
+        tags: ['Tickets'],
+        summary: 'Get a signed ticket token',
+        description: 'Returns a signed token only to the booking owner and only after payment succeeds.',
+        operationId: 'getTicketToken',
+        security: asUser,
+        parameters: [referenceParam],
+        responses: {
+          200: { description: 'The signed ticket token for QR encoding.', ...json(ref('TicketToken')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('Only a paid booking has a ticket.', ['INVALID_STATE']),
+        },
+      },
+    },
+    '/api/checkins': {
+      post: {
+        tags: ['Tickets'],
+        summary: 'Check in a ticket',
+        description: 'Validates the signed token, staff assignment, paid booking, and single-use ticket state.',
+        operationId: 'checkInTicket',
+        security: asUser,
+        requestBody: { required: true, ...json({ type: 'object', required: ['token'], properties: { token: { type: 'string' } } }) },
+        responses: {
+          200: { description: 'The booking was checked in.', ...json(ref('CheckinResult')) },
+          401: errorResponse('The caller is unauthenticated or the ticket signature is invalid.', ['UNAUTHENTICATED', 'INVALID_TICKET']),
+          403: errors.forbidden,
+          409: errorResponse('This ticket was already used.', ['ALREADY_USED']),
+          429: errorResponse('Too many check-in requests from this IP.', ['RATE_LIMITED']),
         },
       },
     },
@@ -475,6 +578,50 @@ export const openApiDocument = {
           createdAt: { type: 'string', format: 'date-time' },
           paidAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time' },
+          refundAmountCents: { type: 'integer', minimum: 0 },
+        },
+      },
+      WaitlistEntry: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          tierId: { type: 'string' },
+          quantity: { type: 'integer' },
+          status: { type: 'string', const: 'waiting' },
+          position: { type: 'integer' },
+        },
+      },
+      WaitlistOffer: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          tierId: { type: 'string' },
+          quantity: { type: 'integer' },
+          status: { type: 'string', enum: ['offered', 'accepted', 'expired'] },
+          offeredAt: { type: 'string', format: 'date-time' },
+          expiresAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      TicketToken: {
+        type: 'object',
+        required: ['token'],
+        properties: { token: { type: 'string', description: 'Signed, single-use ticket token for QR encoding.' } },
+      },
+      CheckinResult: {
+        type: 'object',
+        properties: {
+          bookingRef: { type: 'string' },
+          eventId: { type: 'string' },
+          status: { type: 'string', const: 'checked_in' },
+          checkedInAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      EventStaffAssignment: {
+        type: 'object',
+        properties: {
+          eventId: { type: 'string' },
+          userId: { type: 'string' },
+          assigned: { type: 'boolean', const: true },
         },
       },
     },
