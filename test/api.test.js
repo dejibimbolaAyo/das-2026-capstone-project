@@ -373,6 +373,34 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       });
     });
 
+    describe('waitlist API', () => {
+      it('requires an attendee, lists offers, and accepts an offer into a pending booking', async () => {
+        const { event, tier } = await publishedEventWithTier({ capacity: 1 });
+        const heldBooking = (await book(BAYO, tier.id, 1)).body;
+        assertError(
+          await call('POST', `/api/events/${event.id}/tiers/${tier.id}/waitlist`, { body: { quantity: 1 } }),
+          401,
+          'UNAUTHENTICATED',
+        );
+        const joined = await call('POST', `/api/events/${event.id}/tiers/${tier.id}/waitlist`, {
+          user: ADA,
+          body: { quantity: 1 },
+        });
+        assert.equal(joined.status, 201);
+        assert.equal(joined.body.position, 1);
+
+        await call('POST', `/api/bookings/${heldBooking.reference}/cancel`, { user: BAYO });
+        const listed = await call('GET', '/api/waitlist', { user: ADA });
+        assert.equal(listed.status, 200);
+        assert.equal(listed.body.offers[0].status, 'offered');
+
+        const accepted = await call('POST', `/api/waitlist/offers/${listed.body.offers[0].id}/accept`, { user: ADA });
+        assert.equal(accepted.status, 201);
+        assert.equal(accepted.body.status, 'pending');
+        assert.equal(accepted.body.tierId, tier.id);
+      });
+    });
+
     describe('cancel an unpaid booking', () => {
       it('cancels a pending booking and frees its seats', async () => {
         const { event, tier } = await publishedEventWithTier({ capacity: 3 });
@@ -382,15 +410,20 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         assert.equal((await call('GET', `/api/events/${event.id}`)).body.tiers[0].seatsLeft, 3);
       });
 
-      it('refuses to cancel a paid booking for now, and a booking twice', async () => {
+      it('refunds a paid booking and makes cancellation idempotent', async () => {
         const { tier } = await publishedEventWithTier({ capacity: 3 });
         const paid = (await book(ADA, tier.id, 1)).body;
         await pay(ADA, paid.reference);
-        assertError(await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA }), 409, 'INVALID_STATE');
+        const firstCancel = await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assert.equal(firstCancel.status, 200);
+        assert.equal(firstCancel.body.status, 'refunded');
+        assert.equal(firstCancel.body.refundAmountCents, 0);
+        const secondCancel = await call('POST', `/api/bookings/${paid.reference}/cancel`, { user: ADA });
+        assert.deepEqual(secondCancel.body, firstCancel.body);
 
         const pending = (await book(ADA, tier.id, 1)).body;
-        await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
-        assertError(await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA }), 409, 'INVALID_TRANSITION');
+        const pendingCancel = await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA });
+        assert.deepEqual((await call('POST', `/api/bookings/${pending.reference}/cancel`, { user: ADA })).body, pendingCancel.body);
       });
 
       it("refuses to cancel someone else's booking", async () => {

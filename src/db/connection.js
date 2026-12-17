@@ -25,9 +25,15 @@ export function openDatabase(path = MEMORY) {
     db.exec('PRAGMA busy_timeout = 5000;');
   }
   db.exec(SCHEMA);
-  // A database made before Build 9 has no password_hash column. CREATE TABLE IF
-  // NOT EXISTS does not change an existing table, so add the column here.
+  // CREATE TABLE IF NOT EXISTS does not change old tables. SQLite does not
+  // support ADD COLUMN IF NOT EXISTS, so PRAGMA makes this migration repeatable.
   const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
   if (!userColumns.includes('password_hash')) db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
+  const bookingColumns = db.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name);
+  if (!bookingColumns.includes('refund_amount_cents')) {
+    db.exec(
+      'ALTER TABLE bookings ADD COLUMN refund_amount_cents INTEGER CHECK (refund_amount_cents IS NULL OR (typeof(refund_amount_cents) = \'integer\' AND refund_amount_cents >= 0))',
+    );
+  }
   return db;
 }

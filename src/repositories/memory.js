@@ -13,6 +13,8 @@ export function createMemoryRepository() {
   const events = new Map(); // eventId -> event
   const tiers = new Map(); // tierId -> tier
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
+  const waitlistEntries = new Map(); // entryId -> persisted FIFO entry
+  const waitlistOffers = new Map(); // offerId -> offer
 
   return {
     async insertUser(user) {
@@ -90,6 +92,96 @@ export function createMemoryRepository() {
       return [...bookings.values()].filter((booking) => booking.userId === userId).reverse().map(copy);
     },
     async updateBooking(booking) {
+      bookings.set(booking.reference, copy(booking));
+      return copy(booking);
+    },
+
+    async updateBookingIfStatus(booking, expectedStatus) {
+      const current = bookings.get(booking.reference);
+      if (!current || current.status !== expectedStatus) return undefined;
+      bookings.set(booking.reference, copy(booking));
+      return copy(booking);
+    },
+    async listBookings() {
+      return [...bookings.values()].map(copy);
+    },
+
+    async findActiveWaitlistEntry(tierId, userId) {
+      return copy([...waitlistEntries.values()].find((entry) =>
+        entry.tierId === tierId && entry.userId === userId && ['waiting', 'offered'].includes(entry.status),
+      ));
+    },
+    async insertWaitlistEntry(entry) {
+      const active = [...waitlistEntries.values()].some((existing) =>
+        existing.tierId === entry.tierId && existing.userId === entry.userId && ['waiting', 'offered'].includes(existing.status),
+      );
+      if (active) return undefined;
+      waitlistEntries.set(entry.id, copy(entry));
+      return copy(entry);
+    },
+    async listWaitlistEntries(tierId) {
+      return [...waitlistEntries.values()]
+        .filter((entry) => entry.tierId === tierId && entry.status === 'waiting')
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map(copy);
+    },
+    async createNextWaitlistOffer({ id, tierId, offeredAt, expiresAt }) {
+      const tier = tiers.get(tierId);
+      if (!tier) return undefined;
+      const entry = [...waitlistEntries.values()]
+        .filter((item) => item.tierId === tierId && item.status === 'waiting')
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+      if (!entry || tier.capacity - tier.sold < entry.quantity) return undefined;
+      tier.sold += entry.quantity;
+      entry.status = 'offered';
+      const offer = {
+        id,
+        tierId,
+        userId: entry.userId,
+        entryId: entry.id,
+        quantity: entry.quantity,
+        status: 'offered',
+        offeredAt,
+        expiresAt,
+      };
+      waitlistOffers.set(id, copy(offer));
+      return copy(offer);
+    },
+    async findWaitlistOffer(id) {
+      return copy(waitlistOffers.get(id));
+    },
+    async listWaitlistOffersForUser(userId) {
+      return [...waitlistOffers.values()]
+        .filter((offer) => offer.userId === userId)
+        .sort((a, b) => b.offeredAt.localeCompare(a.offeredAt))
+        .map(copy);
+    },
+    async listExpiredWaitlistOffers(now) {
+      const nowMs = new Date(now).getTime();
+      return [...waitlistOffers.values()]
+        .filter((offer) => offer.status === 'offered' && new Date(offer.expiresAt).getTime() <= nowMs)
+        .map(copy);
+    },
+    async expireWaitlistOffer(id, now) {
+      const offer = waitlistOffers.get(id);
+      if (!offer || offer.status !== 'offered' || new Date(offer.expiresAt).getTime() > new Date(now).getTime()) {
+        return undefined;
+      }
+      const tier = tiers.get(offer.tierId);
+      if (!tier || tier.sold < offer.quantity) return undefined;
+      offer.status = 'expired';
+      tier.sold -= offer.quantity;
+      const entry = waitlistEntries.get(offer.entryId);
+      if (entry) entry.status = 'expired';
+      return copy(offer);
+    },
+    async acceptWaitlistOffer(id, userId, booking, now) {
+      const offer = waitlistOffers.get(id);
+      if (!offer || offer.userId !== userId || offer.status !== 'offered' ||
+          new Date(offer.expiresAt).getTime() <= new Date(now).getTime()) return undefined;
+      offer.status = 'accepted';
+      const entry = waitlistEntries.get(offer.entryId);
+      if (entry) entry.status = 'accepted';
       bookings.set(booking.reference, copy(booking));
       return copy(booking);
     },

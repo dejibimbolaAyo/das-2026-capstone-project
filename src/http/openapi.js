@@ -52,6 +52,7 @@ export const openApiDocument = {
     { name: 'Accounts', description: 'Sign up, log in and say who you are.' },
     { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
     { name: 'Bookings', description: 'Attendees book, pay and cancel. Only the person who made a booking can see or change it.' },
+    { name: 'Waitlist', description: 'Attendees join a sold-out tier and receive time-limited seat offers.' },
     { name: 'System' },
   ],
   paths: {
@@ -237,6 +238,58 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/events/{eventId}/tiers/{tierId}/waitlist': {
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Join a sold-out tier waitlist',
+        description: 'Adds the attendee to the end of the FIFO queue. A user can have only one active entry per tier.',
+        operationId: 'joinWaitlist',
+        security: asUser,
+        parameters: [
+          { name: 'eventId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'tierId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: { required: true, ...json({ type: 'object', required: ['quantity'], properties: { quantity: { type: 'integer', minimum: 1, maximum: 10 } } }) },
+        responses: {
+          201: { description: 'The new waitlist entry.', ...json(ref('WaitlistEntry')) },
+          400: errors.validation,
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The tier is not sold out, or the attendee is already waiting.', ['NOT_SOLD_OUT', 'ALREADY_ON_WAITLIST', 'INVALID_STATE']),
+        },
+      },
+    },
+    '/api/waitlist': {
+      get: {
+        tags: ['Waitlist'],
+        summary: 'List my waitlist offers',
+        operationId: 'listMyWaitlistOffers',
+        security: asUser,
+        responses: {
+          200: { description: 'Your waitlist offers, including accepted and expired offers.', ...json({ type: 'object', properties: { offers: { type: 'array', items: ref('WaitlistOffer') } } }) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+    },
+    '/api/waitlist/offers/{offerId}/accept': {
+      post: {
+        tags: ['Waitlist'],
+        summary: 'Accept a waitlist offer',
+        description: 'Creates a pending booking while preserving the seat hold. Only the offered attendee can accept.',
+        operationId: 'acceptWaitlistOffer',
+        security: asUser,
+        parameters: [{ name: 'offerId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          201: { description: 'The pending booking created from the offer.', ...json(ref('Booking')) },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          404: errors.notFound,
+          409: errorResponse('The offer has expired or is no longer available.', ['OFFER_EXPIRED', 'INVALID_STATE']),
+        },
+      },
+    },
     '/api/bookings': {
       get: {
         tags: ['Bookings'],
@@ -318,13 +371,13 @@ export const openApiDocument = {
     '/api/bookings/{reference}/cancel': {
       post: {
         tags: ['Bookings'],
-        summary: 'Cancel an unpaid booking',
-        description: 'Cancels a `pending` booking and gives its seats back. Paid bookings need a refund, which arrives in Build 8.',
+        summary: 'Cancel a booking',
+        description: 'Cancels a pending booking or refunds a paid booking according to the event start time. The released seats may be offered to the waitlist.',
         operationId: 'cancel',
         security: asUser,
         parameters: [referenceParam],
         responses: {
-          200: { description: 'The booking, now cancelled.', ...json(ref('Booking')) },
+          200: { description: 'The booking, now cancelled or refunded, including refundAmountCents for paid bookings.', ...json(ref('Booking')) },
           401: errors.unauthenticated,
           403: errors.forbidden,
           404: errors.notFound,
@@ -475,6 +528,31 @@ export const openApiDocument = {
           createdAt: { type: 'string', format: 'date-time' },
           paidAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time' },
+          refundAmountCents: { type: 'integer', minimum: 0, description: 'Refund calculated in whole cents; present for refunded bookings.' },
+        },
+      },
+      WaitlistEntry: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          tierId: { type: 'string' },
+          userId: { type: 'string' },
+          quantity: { type: 'integer' },
+          status: { type: 'string', const: 'waiting' },
+          createdAt: { type: 'string', format: 'date-time' },
+          position: { type: 'integer' },
+        },
+      },
+      WaitlistOffer: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          tierId: { type: 'string' },
+          userId: { type: 'string' },
+          quantity: { type: 'integer' },
+          status: { type: 'string', enum: ['offered', 'accepted', 'expired'] },
+          offeredAt: { type: 'string', format: 'date-time' },
+          expiresAt: { type: 'string', format: 'date-time' },
         },
       },
     },

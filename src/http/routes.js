@@ -77,6 +77,21 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
     body: await eventService.unpublishEvent(requireRole(request, 'organizer').id, params.id),
   }));
 
+  router.post('/api/events/:eventId/tiers/:tierId/waitlist', async ({ request, params, body }) => ({
+    status: 201,
+    body: await bookingService.joinWaitlist(requireRole(request, 'attendee').id, params.eventId, params.tierId, body),
+  }));
+
+  router.get('/api/waitlist', async ({ request }) => ({
+    status: 200,
+    body: { offers: await bookingService.listMyWaitlistOffers(requireRole(request, 'attendee').id) },
+  }));
+
+  router.post('/api/waitlist/offers/:offerId/accept', async ({ request, params }) => ({
+    status: 201,
+    body: await bookingService.acceptWaitlistOffer(requireRole(request, 'attendee').id, params.offerId),
+  }));
+
   // --- Bookings: attendees only, and only their own ---
   router.post('/api/bookings', async ({ request, body }) => ({
     status: 201,
