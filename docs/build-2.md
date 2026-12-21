@@ -36,7 +36,14 @@
 
 ### S04: As an organizer, I want to publish and unpublish an event, so that I control when it goes public
 
-*Written by you, in pairs, during the Build 2 class. Add your three criteria here before you paste the AI prompt below.*
+Acceptance Criteria
+
+1. **Publish a valid event:** Given an organizer has created an event with at least one ticket tier, when the organizer publishes the event, then its status changes from `draft` to `published` and it becomes visible in the public event list.
+
+2. **Reject publishing without ticket tiers:** Given an event has no ticket tiers, when the organizer attempts to publish it, then the system rejects the action with an `INVALID_STATE` error and the event remains in `draft` status.
+
+3. **Unpublish an event:** Given an event is currently `published`, when the organizer unpublishes it, then its status changes to `draft` and it disappears from the public event list. The event itself is not deleted.
+
 
 ### S05: As an attendee, I want to search, filter and sort published events, so that I can find one I like
 

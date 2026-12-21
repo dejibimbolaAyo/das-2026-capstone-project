@@ -24,8 +24,18 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, authService, authSecret, now }) {
-  const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
+export function registerApiRoutes(router, {
+  eventService,
+  bookingService,
+  waitlistService,
+  authService,
+  checkinService,
+  authSecret,
+  repository,
+  now,
+}) {
+  const { optionalUser, requireUser, requireRole } =
+    createGuards({ authSecret, repository, now });
 
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
 
@@ -34,13 +44,13 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
   router.post('/api/auth/login', async ({ body }) => ({ status: 200, body: await authService.login(body) }));
   router.get('/api/auth/me', async ({ request }) => ({
     status: 200,
-    body: await authService.me(requireUser(request).id),
+    body: await authService.me((await requireUser(request)).id),
   }));
 
   // --- Events: organizers write, everyone reads ---
   router.post('/api/events', async ({ request, body }) => ({
     status: 201,
-    body: await eventService.createEvent(requireRole(request, 'organizer').id, body),
+    body: await eventService.createEvent((await requireRole(request, 'organizer')).id, body),
   }));
 
   router.get('/api/events', async ({ query }) => ({
@@ -54,53 +64,92 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
   // The organizer's own events, drafts included.
   router.get('/api/my/events', async ({ request }) => ({
     status: 200,
-    body: { events: await eventService.listOwnEvents(requireRole(request, 'organizer').id) },
+    body: { events: await eventService.listOwnEvents((await requireRole(request, 'organizer')).id) },
   }));
 
   router.get('/api/events/:id', async ({ request, params }) => ({
     status: 200,
-    body: await eventService.getEvent(optionalUser(request)?.id, params.id),
+    body: await eventService.getEvent((await optionalUser(request))?.id, params.id),
   }));
 
   router.post('/api/events/:id/tiers', async ({ request, params, body }) => ({
     status: 201,
-    body: await eventService.addTier(requireRole(request, 'organizer').id, params.id, body),
+    body: await eventService.addTier((await requireRole(request, 'organizer')).id, params.id, body),
   }));
 
   router.post('/api/events/:id/publish', async ({ request, params }) => ({
     status: 200,
-    body: await eventService.publishEvent(requireRole(request, 'organizer').id, params.id),
+    body: await eventService.publishEvent((await requireRole(request, 'organizer')).id, params.id),
   }));
 
   router.post('/api/events/:id/unpublish', async ({ request, params }) => ({
     status: 200,
-    body: await eventService.unpublishEvent(requireRole(request, 'organizer').id, params.id),
+    body: await eventService.unpublishEvent((await requireRole(request, 'organizer')).id, params.id),
   }));
 
   // --- Bookings: attendees only, and only their own ---
   router.post('/api/bookings', async ({ request, body }) => ({
     status: 201,
-    body: await bookingService.book(requireRole(request, 'attendee').id, body),
+    body: await bookingService.book((await requireRole(request, 'attendee')).id, body),
+  }));
+
+  // --- Check-in: staff only ---
+  router.post('/api/checkin', async ({ request, body }) => {
+    await requireRole(request, 'staff');
+
+    return {
+      status: 200,
+      body: await checkinService.checkIn({
+        token: body?.token,
+        eventId: body?.eventId,
+      }),
+    };
+  });
+
+  // --- Waitlist: attendees only ---
+  router.post('/api/waitlist', async ({ request, body }) => ({
+    status: 201,
+    body: await waitlistService.join(
+      (await requireRole(request, 'attendee')).id,
+      body,
+    ),
+  }));
+
+  router.get('/api/waitlist', async ({ request }) => ({
+    status: 200,
+    body: {
+      offers: await waitlistService.listMine(
+        (await requireRole(request, 'attendee')).id,
+      ),
+    },
+  }));
+
+  router.post('/api/waitlist/:offerId/accept', async ({ request, params }) => ({
+    status: 200,
+    body: await waitlistService.accept(
+      (await requireRole(request, 'attendee')).id,
+      params.offerId,
+    ),
   }));
 
   router.get('/api/bookings', async ({ request }) => ({
     status: 200,
-    body: { bookings: await bookingService.listMine(requireRole(request, 'attendee').id) },
+    body: { bookings: await bookingService.listMine((await requireRole(request, 'attendee')).id) },
   }));
 
   router.get('/api/bookings/:reference', async ({ request, params }) => ({
     status: 200,
-    body: await bookingService.getBooking(requireRole(request, 'attendee').id, params.reference),
+    body: await bookingService.getBooking((await requireRole(request, 'attendee')).id, params.reference),
   }));
 
   router.post('/api/bookings/:reference/pay', async ({ request, params, body }) => ({
     status: 200,
-    body: await bookingService.pay(requireRole(request, 'attendee').id, params.reference, body),
+    body: await bookingService.pay((await requireRole(request, 'attendee')).id, params.reference, body),
   }));
 
   router.post('/api/bookings/:reference/cancel', async ({ request, params }) => ({
     status: 200,
-    body: await bookingService.cancel(requireRole(request, 'attendee').id, params.reference),
+    body: await bookingService.cancel((await requireRole(request, 'attendee')).id, params.reference),
   }));
 
   return router;

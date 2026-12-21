@@ -1,0 +1,56 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff Check-in | Event Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">Event Ticketing</a>
+    <a href="/">All events</a>
+    <button id="logout" type="button">Log out</button>
+  </header>
+
+  <main>
+    <h1>Staff Check-in</h1>
+
+    <p class="meta">
+      Select an event and enter the ticket code to verify admission.
+    </p>
+
+    <form id="checkin-form">
+      <p>
+        <label for="event">Select event</label>
+        <select id="event" name="event" required>
+          <option value="">Loading events...</option>
+        </select>
+      </p>
+
+      <p>
+        <label for="ticket-token">Ticket QR code / token</label>
+        <textarea
+          id="ticket-token"
+          name="ticket-token"
+          rows="4"
+          placeholder="Paste the ticket token here"
+          required
+        ></textarea>
+      </p>
+
+      <button type="submit" class="primary" id="checkin-button">
+        Check In
+      </button>
+    </form>
+
+    <p id="status" class="status" role="status" aria-live="polite">
+      Loading events...
+    </p>
+  </main>
+
+  <script type="module" src="/js/pages/checkin.js"></script>
+</body>
+</html>

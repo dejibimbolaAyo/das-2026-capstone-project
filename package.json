@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "ticketing-capstone",
   "version": "0.1.0",
   "private": true,
@@ -15,6 +15,18 @@
     "export:openapi": "node scripts/export-openapi.js",
     "seed": "node --disable-warning=ExperimentalWarning scripts/seed.js",
     "seed:bulk": "node --disable-warning=ExperimentalWarning scripts/seed-bulk.js",
+    "create:staff": "node --disable-warning=ExperimentalWarning scripts/create-staff.js",
+    "create:organizer": "node --disable-warning=ExperimentalWarning scripts/create-organizer.js",
+    "account:status": "node --disable-warning=ExperimentalWarning scripts/account-status.js",
     "oversell": "node --disable-warning=ExperimentalWarning scripts/oversell-demo.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

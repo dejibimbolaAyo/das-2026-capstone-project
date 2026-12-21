@@ -4,5 +4,19 @@ data/
 *.db-shm
 *.db-wal
 .env
+.env.*
+!.env.example
 .DS_Store
 coverage/
+
+# SQLite database files
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+
+# Private keys and certificate bundles
+*.pem
+*.key
+*.p12
+*.pfx

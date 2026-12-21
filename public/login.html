@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Login and Signup | Event Ticketing</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <a href="/">All events</a>
+    </header>
+
+    <main>
+      <h1>Account</h1>
+
+      <section class="card">
+        <h2>Create an account</h2>
+
+        <form id="signup-form">
+          <div class="field">
+            <label for="signup-name">Full name</label>
+            <input
+              id="signup-name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              required
+              maxlength="100"
+            >
+          </div>
+
+          <div class="field">
+            <label for="signup-email">Email address</label>
+            <input
+              id="signup-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="signup-password">Password (at least 8 characters)</label>
+            <input
+              id="signup-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="signup-role">Account type</label>
+            <select id="signup-role" name="role" required>
+              <option value="attendee">Attendee</option>
+              <option value="organizer">Organizer</option>
+            </select>
+          </div>
+
+          <button class="primary" type="submit">Create account</button>
+          <p id="signup-message" class="error" role="alert"></p>
+        </form>
+      </section>
+
+      <section class="card section-spaced">
+        <h2>Sign in</h2>
+
+        <form id="login-form">
+          <div class="field">
+            <label for="login-email">Email address</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              autocomplete="username"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            >
+          </div>
+
+          <button class="primary" type="submit">Sign in</button>
+          <p id="login-message" class="error" role="alert"></p>
+        </form>
+      </section>
+    </main>
+
+    <script type="module" src="/js/pages/login.js"></script>
+  </body>
+</html>

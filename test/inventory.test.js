@@ -5,6 +5,8 @@ import {
   createEvent,
   addTier,
   publishEvent,
+  unpublishEvent,
+  listEventSummaries,
   bookTickets,
   cancelBooking,
   joinWaitlist,
@@ -49,6 +51,42 @@ describe('inventory', () => {
       const empty = createEvent(store, { title: 'Empty', city: 'Abuja', startsAt: '2026-12-06' });
       throwsCode(() => publishEvent(store, empty.id), 'INVALID_STATE');
       assert.equal(publishEvent(store, event.id).status, 'published');
+    });
+  });
+
+    describe('publishing and unpublishing', () => {
+    it('publishes an event with at least one ticket tier', () => {
+      const result = publishEvent(store, event.id);
+
+      assert.equal(result.status, 'published');
+      assert.equal(listEventSummaries(store).length, 1);
+    });
+
+    it('rejects publishing an event without ticket tiers', () => {
+      const empty = createEvent(store, {
+        title: 'Empty Event',
+        city: 'Abuja',
+        startsAt: '2026-12-06',
+      });
+
+      throwsCode(() => publishEvent(store, empty.id), 'INVALID_STATE');
+      assert.equal(empty.status, 'draft');
+      assert.equal(listEventSummaries(store).length, 0);
+    });
+
+    it('unpublishes an event and hides it without deleting it', () => {
+      publishEvent(store, event.id);
+
+      const result = unpublishEvent(store, event.id);
+
+      assert.equal(result.status, 'draft');
+      assert.equal(store.events.has(event.id), true);
+      assert.equal(listEventSummaries(store).length, 0);
+    });
+
+    it('rejects unpublishing an event that is not published', () => {
+      throwsCode(() => unpublishEvent(store, event.id), 'INVALID_STATE');
+      assert.equal(event.status, 'draft');
     });
   });
 
