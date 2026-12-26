@@ -150,6 +150,10 @@ npm test
 - [docs/build-1.md](docs/build-1.md) to [docs/build-9.md](docs/build-9.md): one file per Build, with its deliverables and its user stories with acceptance criteria.
 - [docs/user-stories.md](docs/user-stories.md): the product backlog and the definition of done.
 
+## Creating a staff account
+
+Staff accounts are created by an administrator, not through public signup. Set `STAFF_EMAIL` and `STAFF_PASSWORD` in the environment, then run `npm run create-staff`. The utility stores only a password hash and does not print the password. It uses the default database at `data/ticketing.db`.
+
 ## Rules of the road
 
 - Work on a branch called `build-N`, open a pull request, merge to `main`. Do not push straight to `main`.

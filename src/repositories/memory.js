@@ -61,6 +61,13 @@ export class MemoryRepository {
     return true;
   }
 
+  async checkInBooking(reference, checkedInAt) {
+    const booking = await this.getBookingByReference(reference);
+    if (!booking || booking.status !== 'paid' || booking.checkedInAt) return false;
+    booking.checkedInAt = checkedInAt;
+    return true;
+  }
+
   async transitionBookingStatus(reference, expectedStatus, nextStatus) {
     return this.compareAndSetBookingStatus(reference, expectedStatus, nextStatus);
   }

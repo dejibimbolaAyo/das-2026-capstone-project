@@ -3,6 +3,7 @@ import { newId, referenceCode } from '../domain/ids.js';
 import { assertTransition } from '../domain/bookingStateMachine.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { Clock } from '../lib/clock.js';
+import { signTicketToken } from '../lib/ticketToken.js';
 
 export const MAX_TICKETS_PER_BOOKING = 10;
 export const HOLD_TIME_MS = 10 * 60 * 1000;
@@ -70,6 +71,9 @@ export class BookingService {
         const { userId: _userId, ...safeBooking } = booking;
         return {
           ...safeBooking,
+          ...(booking.status === 'paid'
+            ? { ticketCode: signTicketToken(booking.reference) }
+            : {}),
           event: {
             id: event.id,
             title: event.title,

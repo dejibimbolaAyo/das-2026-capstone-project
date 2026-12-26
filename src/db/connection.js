@@ -52,6 +52,12 @@ export function createDatabase(databasePath = defaultDatabasePath) {
   if (!userColumns.has('role')) {
     database.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'attendee'");
   }
+  const bookingColumns = new Set(
+    database.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name),
+  );
+  if (!bookingColumns.has('checked_in_at')) {
+    database.exec('ALTER TABLE bookings ADD COLUMN checked_in_at TEXT');
+  }
   database.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email)');
   return database;
 }

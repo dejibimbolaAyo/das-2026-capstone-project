@@ -350,6 +350,21 @@ button, input, select {
 .tier-list { margin: 0; padding-left: 20px; color: var(--muted); }
 .tier-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: 12px; }
 .create-event-form { max-width: 760px; }
+.ticket-code-field { display: grid; gap: 7px; }
+.ticket-code {
+  width: 100%;
+  min-height: 78px;
+  padding: 10px;
+  border: 1px solid #cbd6cf;
+  border-radius: 9px;
+  color: #17231f;
+  background: var(--white);
+  font: 0.82rem ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ticket-code[readonly] { cursor: text; }
+.checkin-form { max-width: 640px; }
 
 .sr-only {
   position: absolute;

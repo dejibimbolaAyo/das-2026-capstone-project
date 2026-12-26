@@ -20,6 +20,20 @@ function showError(message) {
 
 function bookingCard(booking) {
   const actions = [];
+  const ticketCode = booking.status === 'paid' && booking.ticketCode
+    ? el('div', { className: 'ticket-code-field' }, [
+      el('label', { htmlFor: `ticket-code-${booking.reference}` },
+        'Signed ticket code (select and copy for check-in)'),
+      el('textarea', {
+        id: `ticket-code-${booking.reference}`,
+        className: 'ticket-code',
+        readOnly: true,
+        rows: 3,
+        'aria-label': 'Signed ticket code',
+        value: booking.ticketCode,
+      }),
+    ])
+    : null;
   if (booking.status === 'paid') {
     const cancelButton = el('button', {
       className: 'button button-secondary',
@@ -51,6 +65,7 @@ function bookingCard(booking) {
       el('div', {}, [el('dt', {}, 'Booking reference'), el('dd', {}, booking.reference)]),
       el('div', {}, [el('dt', {}, 'Total'), el('dd', {}, formatPrice(booking.amountCents))]),
     ]),
+    ticketCode,
     ...actions,
   ]);
 }

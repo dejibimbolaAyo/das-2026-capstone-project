@@ -14,6 +14,9 @@ import { Clock } from '../lib/clock.js';
 import { SeatService } from '../services/seatService.js';
 import { WaitlistService } from '../services/waitlistService.js';
 import { runMaintenance } from '../jobs/maintenance.js';
+import { CheckinService } from '../services/checkinService.js';
+import { applySecurityHeaders } from './securityHeaders.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -40,17 +43,19 @@ function sendError(res, statusCode, code, message) {
 }
 
 function domainStatus(error) {
-  if (error.code === 'VALIDATION' || error.code === 'BAD_JSON') return 400;
+  if (error.code === 'VALIDATION' || error.code === 'BAD_JSON' || error.code === 'INVALID') return 400;
   if (error.code === 'UNAUTHENTICATED' || error.code === 'INVALID_CREDENTIALS') return 401;
   if (error.code === 'EMAIL_TAKEN') return 409;
   if (error.code === 'NOT_FOUND') return 404;
   if (error.code === 'FORBIDDEN') return 403;
+  if (error.code === 'RATE_LIMITED') return 429;
   if (error.code === 'PAYMENT_DECLINED') return 402;
   if (error.code === 'SOLD_OUT'
     || error.code === 'NOT_SOLD_OUT'
     || error.code === 'ALREADY_ON_WAITLIST'
     || error.code === 'OFFER_EXPIRED'
     || error.code === 'BOOKING_EXPIRED'
+    || error.code === 'DUPLICATE_CHECKIN'
     || error.code === 'INVALID_STATE'
     || error.code === 'EVENT_STARTED'
     || error.code === 'INVALID_TRANSITION') return 409;
@@ -78,12 +83,15 @@ export function createApp({
   waitlistService = new WaitlistService(repository, clock, seatService),
   bookingService = new BookingService(repository, paymentGateway, clock),
   authService = new AuthService(repository),
+  checkinService = new CheckinService(repository, clock),
 } = {}) {
   const rootDir = publicDir
     ? path.resolve(publicDir)
     : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 
   const router = new Router();
+  const limitLoginAttempts = createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000 });
+  const limitCheckinAttempts = createRateLimiter({ limit: 30, windowMs: 60 * 1000 });
   bookingService.onSeatsFreed = (tierId) => waitlistService.offerNext(tierId);
   router.get('/health', (_req, res) => {
     sendJson(res, 200, { status: 'ok' });
@@ -172,6 +180,9 @@ export function createApp({
     const booking = await bookingService.cancel(params.reference, req.user.id);
     sendJson(res, 200, booking);
   });
+  router.post('/api/checkin', requireUser, requireRole('staff'), async (req, res) => {
+    sendJson(res, 200, await checkinService.checkIn(req.body.code, req.body.eventId));
+  });
   router.post('/api/waitlist', requireUser, requireRole('attendee'), async (req, res) => {
     const entry = await waitlistService.join(
       req.body.tierId,
@@ -194,8 +205,16 @@ export function createApp({
   });
 
   const server = http.createServer(async (req, res) => {
+    applySecurityHeaders(res);
     try {
       const url = new URL(req.url, 'http://localhost');
+
+      if (req.method === 'POST' && url.pathname === '/api/auth/login') {
+        limitLoginAttempts(req);
+      }
+      if (req.method === 'POST' && url.pathname === '/api/checkin') {
+        limitCheckinAttempts(req);
+      }
 
       if (url.pathname.startsWith('/api')
         && ['POST', 'PUT', 'PATCH'].includes(req.method)) {
@@ -263,6 +282,7 @@ export function createApp({
   server.__seatService = seatService;
   server.__waitlistService = waitlistService;
   server.__bookingService = bookingService;
+  server.__checkinService = checkinService;
   return server;
 }
 

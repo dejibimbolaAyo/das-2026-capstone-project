@@ -128,6 +128,13 @@ export function cancelBooking(reference) {
   });
 }
 
+export function checkInTicket(code, eventId) {
+  return request('/api/checkin', {
+    method: 'POST',
+    body: { code, eventId },
+  });
+}
+
 export function joinWaitlist(tierId, quantity = 1) {
   return request('/api/waitlist', {
     method: 'POST',

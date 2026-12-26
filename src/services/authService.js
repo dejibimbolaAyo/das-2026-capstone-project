@@ -3,7 +3,7 @@ import { newId } from '../domain/ids.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { signToken } from '../lib/token.js';
 
-const VALID_ROLES = new Set(['attendee', 'organizer', 'staff']);
+const SIGNUP_ROLES = new Set(['attendee', 'organizer']);
 const DUMMY_SALT = '0'.repeat(32);
 const DUMMY_HASH = '0'.repeat(128);
 
@@ -36,8 +36,8 @@ export class AuthService {
     if (typeof password !== 'string' || password.length < 8) {
       throw new DomainError('VALIDATION', 'Password must be at least 8 characters');
     }
-    if (!VALID_ROLES.has(role)) {
-      throw new DomainError('VALIDATION', 'Role must be attendee, organizer, or staff');
+    if (!SIGNUP_ROLES.has(role)) {
+      throw new DomainError('VALIDATION', 'Self-service signup is limited to attendee and organizer accounts');
     }
 
     const user = {

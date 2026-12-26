@@ -11,6 +11,7 @@
     "demo": "node scripts/demo.js",
     "benchmark": "node scripts/benchmark-lookup.js",
     "seed": "node scripts/seed.js",
+    "create-staff": "node scripts/create-staff.js",
     "oversell": "node scripts/oversell-demo.js",
     "start": "node src/server.js",
     "test": "node --test"

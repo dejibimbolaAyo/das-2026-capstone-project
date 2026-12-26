@@ -213,13 +213,14 @@ export class SQLiteRepository {
       amountCents: row.amount_cents,
       status: row.status,
       createdAt: row.created_at,
+      ...(row.checked_in_at ? { checkedInAt: row.checked_in_at } : {}),
     };
   }
 
   async getBooking(id) {
     const row = this.database.prepare(`
       SELECT id, reference, user_id, tier_id, quantity,
-             amount_cents, status, created_at
+             amount_cents, status, created_at, checked_in_at
       FROM bookings
       WHERE id = ?
     `).get(id);
@@ -229,7 +230,7 @@ export class SQLiteRepository {
   async getBookingByReference(reference) {
     const row = this.database.prepare(`
       SELECT id, reference, user_id, tier_id, quantity,
-             amount_cents, status, created_at
+             amount_cents, status, created_at, checked_in_at
       FROM bookings
       WHERE reference = ?
     `).get(reference);
@@ -245,6 +246,15 @@ export class SQLiteRepository {
     return result.changes === 1;
   }
 
+  async checkInBooking(reference, checkedInAt) {
+    const result = this.database.prepare(`
+      UPDATE bookings
+      SET checked_in_at = ?
+      WHERE reference = ? AND status = 'paid' AND checked_in_at IS NULL
+    `).run(checkedInAt, reference);
+    return result.changes === 1;
+  }
+
   async transitionBookingStatus(reference, expectedStatus, nextStatus) {
     return this.compareAndSetBookingStatus(reference, expectedStatus, nextStatus);
   }
@@ -252,7 +262,7 @@ export class SQLiteRepository {
   async listBookings() {
     const rows = this.database.prepare(`
       SELECT id, reference, user_id, tier_id, quantity,
-             amount_cents, status, created_at
+             amount_cents, status, created_at, checked_in_at
       FROM bookings
     `).all();
     return rows.map((row) => this.rowToBooking(row));
