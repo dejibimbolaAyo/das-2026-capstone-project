@@ -61,7 +61,7 @@ export function registerApiRoutes(router, { eventService, bookingService }) {
     body: await bookingService.book(userId(request), body),
   }));
 
-  router.get('/api/bookings/:reference', async ({ request, params }) => ({
+   router.get('/api/bookings/:reference', async ({ request, params }) => ({
     status: 200,
     body: await bookingService.getBooking(userId(request), params.reference),
   }));
@@ -70,11 +70,9 @@ export function registerApiRoutes(router, { eventService, bookingService }) {
     status: 200,
     body: await bookingService.pay(userId(request), params.reference, body),
   }));
-
-  router.post('/api/bookings/:reference/cancel', async ({ request, params }) => ({
+    router.post('/api/bookings/:reference/cancel', async ({ request, params }) => ({
     status: 200,
     body: await bookingService.cancel(userId(request), params.reference),
   }));
-
   return router;
 }
