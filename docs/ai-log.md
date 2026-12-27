@@ -4,16 +4,12 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
 ## Build 2
+### Prompt 1: Build 2 implementation and review
+- **What I asked:** Review the event search, filtering, sorting, merge sort, publishing, ticket inventory and automated tests against the Build 2 requirements.
+- **What came back:** The implementation covered event searching, filtering, sorting, publishing and automated tests. The full test suite passed all 194 tests.
+- **What was wrong (or "nothing"):** The S04 acceptance criteria needed clearer documentation. I also identified that impossible calendar dates, such as `2026-02-30`, needed explicit validation.
 
-### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
 
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
 
 ## Build 3
 
