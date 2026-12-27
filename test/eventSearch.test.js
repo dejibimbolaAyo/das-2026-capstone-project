@@ -77,11 +77,13 @@ describe('event search', () => {
       assert.ok(!titles(filterEvents(summaries, { onlyAvailable: true })).includes('Sold Out Gig'));
     });
 
-    it('rejects nonsense input', () => {
-      assert.throws(() => filterEvents(summaries, { from: 'yesterday-ish' }), DomainError);
-      assert.throws(() => filterEvents(summaries, { maxPriceCents: -5 }), DomainError);
-    });
-  });
+    it('rejects nonsense input and impossible calendar dates', () => {
+  assert.throws(() => filterEvents(summaries, { from: 'yesterday-ish' }), DomainError);
+  assert.throws(() => filterEvents(summaries, { from: '2026-02-30' }), DomainError);
+  assert.throws(() => filterEvents(summaries, { to: '2026-02-30' }), DomainError);
+  assert.throws(() => filterEvents(summaries, { maxPriceCents: -5 }), DomainError);
+});
+  })
 
   describe('sorting', () => {
     it('by date (default), earliest first', () => {
