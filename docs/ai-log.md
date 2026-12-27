@@ -9,16 +9,7 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What came back:** The implementation covered event searching, filtering, sorting, publishing and automated tests. The full test suite passed all 194 tests.
 - **What was wrong (or "nothing"):** The S04 acceptance criteria needed clearer documentation. I also identified that impossible calendar dates, such as `2026-02-30`, needed explicit validation.
 
-### Prompt 2: Validate impossible calendar dates
-- **What I asked:** Check the date validation in `src/domain/eventSearch.js` and add tests to reject impossible calendar dates in the `from` and `to` filters.
-- **What came back:** The date parser was improved to validate real calendar dates, and `test/eventSearch.test.js` was updated with tests for impossible dates.
-- **What was wrong (or "nothing"):** JavaScript's date parsing can normalize some impossible dates instead of rejecting them. Comparing the parsed date back to the original date string fixed this issue. All 194 tests passed.
 
-
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
 
 ## Build 3
 
