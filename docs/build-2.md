@@ -34,9 +34,9 @@
   **When** the organizer adds a tier
   **Then** the request is rejected with `NOT_FOUND`.
 
-### S04: As an organizer, I want to publish and unpublish an event, so that I control when it goes public
+### S04:1. An organizer can publish an event that has at least one ticket tier, and the published event appears on the public event list. An organizer cannot publish an event without adding at least one ticket tier. The system must return an `INVALID_STATE` error. Only the event's owner can publish or unpublish that event. Unpublished events must be hidden from the public but remain visible to their organizer.
 
-*Written by you, in pairs, during the Build 2 class. Add your three criteria here before you paste the AI prompt below.*
+
 
 ### S05: As an attendee, I want to search, filter and sort published events, so that I can find one I like
 
