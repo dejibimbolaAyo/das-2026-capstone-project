@@ -37,6 +37,16 @@ function seatsLeft(event) {
 // GET /api/events -> { events: [...] }
 export async function listEvents({ q = '', city = '', maxPriceCents, onlyAvailable = false, sort = 'date' } = {}) {
   await wait();
+  if (!['date', 'price', 'availability'].includes(sort)) {
+  throw apiError(400, 'VALIDATION', 'Unknown sort option');
+}
+
+if (
+  maxPriceCents !== undefined &&
+  (!Number.isSafeInteger(maxPriceCents) || maxPriceCents < 0)
+) {
+  throw apiError(400, 'VALIDATION', 'Maximum price must be a non-negative whole number');
+}
   const needle = q.trim().toLowerCase();
   let result = events.filter((e) => e.status === 'published');
   if (needle) result = result.filter((e) => `${e.title} ${e.venue}`.toLowerCase().includes(needle));
@@ -95,7 +105,9 @@ export async function pay(reference, paymentToken) {
   await wait();
   const booking = bookings.get(reference);
   if (!booking) throw apiError(404, 'NOT_FOUND', 'No such booking');
-  if (booking.status === 'paid') return copy(booking);
+  if (booking.status !== 'pending') {
+  throw apiError(409, 'INVALID_TRANSITION', 'Booking cannot be paid in its current state');
+}
   if (paymentToken !== SUCCESS_TOKEN) {
     // The booking stays pending, so the user can try again.
     throw apiError(402, 'PAYMENT_DECLINED', 'Card declined');
