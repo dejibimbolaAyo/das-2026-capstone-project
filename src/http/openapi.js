@@ -1,4 +1,4 @@
-// The API description in OpenAPI 3.1 format, served at GET /openapi.json.
+﻿// The API description in OpenAPI 3.1 format, served at GET /openapi.json.
 // public/docs.html turns it into the readable docs at /docs.html.
 // When you add or change a route in routes.js, change it here too:
 // test/openapi.test.js fails if a documented route does not exist.
@@ -11,8 +11,8 @@ const errorResponse = (description, codes) => ({
   ...json(ref('Error')),
 });
 
-// Calls that need to know who you are. Scalar shows an "x-user-id" box for these.
-const asUser = [{ UserId: [] }];
+// Protected API calls require a signed JWT Bearer token.
+const asUser = [{ BearerAuth: [] }];
 const anyone = [];
 const eventIdParam = { name: 'id', in: 'path', required: true, description: 'Event id', schema: { type: 'string' } };
 const referenceParam = {
@@ -25,7 +25,7 @@ const referenceParam = {
 
 const errors = {
   validation: errorResponse('The input is missing or wrong.', ['VALIDATION', 'INVALID_JSON']),
-  unauthenticated: errorResponse('No `x-user-id` header.', ['UNAUTHENTICATED']),
+  unauthenticated: errorResponse('A valid Bearer token is required.', ['UNAUTHENTICATED']),
   forbidden: errorResponse('You are not the owner.', ['FORBIDDEN']),
   notFound: errorResponse('It does not exist (or is a draft you cannot see).', ['NOT_FOUND']),
 };
@@ -36,11 +36,11 @@ export const openApiDocument = {
     title: 'Event Ticketing API',
     version: '0.5.0',
     description: [
-      'The Build 4 API: create events and ticket tiers, publish them, search, book, pay with a mock card and cancel.',
+      'The Build 7 API: authenticate users with signed JWT tokens, manage events, book tickets and make mock payments.',
       '',
       'Since Build 5, data is stored in **SQLite** (`data/ticketing.db`) and survives a restart. When many people book the last seats at the same moment, exactly enough of them succeed and the rest get `SOLD_OUT`.',
       '',
-      '**Who you are.** Until Build 7 adds login, send an `x-user-id` header on every call that changes data.',
+      '**Authentication.** Sign up or log in to receive a signed JWT. Send it using the Authorization: Bearer header on protected requests.',
       '',
       '**Money** is always a whole number of the smallest unit (kobo or cents): `500000` is 5,000.00.',
       '',
@@ -49,12 +49,51 @@ export const openApiDocument = {
   },
   servers: [{ url: '/', description: 'This server' }],
   tags: [
-    { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
+    { name: 'Authentication', description: 'Signup, login and account profile.' },    { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
     { name: 'Bookings', description: 'Attendees book, pay and cancel. Only the person who made a booking can see or change it.' },
     { name: 'System' },
   ],
   paths: {
-    '/health': {
+    '/api/auth/signup': {
+      post: {
+        tags: ['Authentication'],
+        summary: 'Create an account',
+        operationId: 'signup',
+        security: anyone,
+        requestBody: { required: true, ...json(ref('SignupInput')) },
+        responses: {
+          201: { description: 'Account created and signed in.', ...json(ref('AuthResult')) },
+          400: errors.validation,
+          409: errorResponse('An account already uses this email.', ['EMAIL_TAKEN']),
+        },
+      },
+    },
+    '/api/auth/login': {
+      post: {
+        tags: ['Authentication'],
+        summary: 'Log in',
+        operationId: 'login',
+        security: anyone,
+        requestBody: { required: true, ...json(ref('LoginInput')) },
+        responses: {
+          200: { description: 'Signed in successfully.', ...json(ref('AuthResult')) },
+          400: errors.validation,
+          401: errorResponse('Email or password is incorrect.', ['INVALID_CREDENTIALS']),
+        },
+      },
+    },
+    '/api/auth/me': {
+      get: {
+        tags: ['Authentication'],
+        summary: 'Get the current user',
+        operationId: 'getMe',
+        security: asUser,
+        responses: {
+          200: { description: 'The authenticated user.', ...json(ref('User')) },
+          401: errors.unauthenticated,
+        },
+      },
+    },    '/health': {
       get: {
         tags: ['System'],
         summary: 'Health check',
@@ -111,14 +150,34 @@ export const openApiDocument = {
         },
       },
     },
-    '/api/events/{id}': {
+    '/api/organizer/events': {
+      get: {
+        tags: ['Events'],
+        summary: 'List my events',
+        operationId: 'listOwnEvents',
+        security: asUser,
+        responses: {
+          200: {
+            description: 'Events owned by the authenticated organizer.',
+            ...json({
+              type: 'object',
+              properties: {
+                events: { type: 'array', items: ref('EventDetail') },
+              },
+            }),
+          },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },
+    },    '/api/events/{id}': {
       get: {
         tags: ['Events'],
         summary: 'View an event',
         description: 'A published event, or your own draft. Includes each tier with its seats left.',
         operationId: 'getEvent',
-        // Anyone can view a published event; send x-user-id to see your own draft.
-        security: [{}, { UserId: [] }],
+        // Anyone can view a published event; a Bearer token allows its owner to view their own draft.
+        security: [{}, { BearerAuth: [] }],
         parameters: [eventIdParam],
         responses: { 200: { description: 'The event and its tiers.', ...json(ref('EventDetail')) }, 404: errors.notFound },
       },
@@ -175,7 +234,25 @@ export const openApiDocument = {
       },
     },
     '/api/bookings': {
-      post: {
+      get: {
+        tags: ['Bookings'],
+        summary: 'List my bookings',
+        operationId: 'listMyBookings',
+        security: asUser,
+        responses: {
+          200: {
+            description: 'Bookings belonging to the authenticated attendee.',
+            ...json({
+              type: 'object',
+              properties: {
+                bookings: { type: 'array', items: ref('Booking') },
+              },
+            }),
+          },
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+        },
+      },      post: {
         tags: ['Bookings'],
         summary: 'Book tickets',
         description: 'Holds seats in a tier of a published event. The booking starts as `pending`. (S06)',
@@ -260,15 +337,49 @@ export const openApiDocument = {
   },
   components: {
     securitySchemes: {
-      UserId: {
-        type: 'apiKey',
-        in: 'header',
-        name: 'x-user-id',
-        description: 'Who is calling, for example `ada` or `org-1`. Stands in for login until Build 7.',
+      BearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Sign in to receive a JWT access token.',
       },
     },
     schemas: {
-      Error: {
+      SignupInput: {
+        type: 'object',
+        required: ['email', 'password'],
+        properties: {
+          name: { type: 'string' },
+          email: { type: 'string', format: 'email' },
+          password: { type: 'string', minLength: 8, format: 'password' },
+          role: { type: 'string', enum: ['attendee', 'organizer', 'staff'], default: 'attendee' },
+        },
+      },
+      LoginInput: {
+        type: 'object',
+        required: ['email', 'password'],
+        properties: {
+          email: { type: 'string', format: 'email' },
+          password: { type: 'string', format: 'password' },
+        },
+      },
+      User: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          email: { type: 'string', format: 'email' },
+          role: { type: 'string', enum: ['attendee', 'organizer', 'staff'] },
+        },
+      },
+      AuthResult: {
+        type: 'object',
+        required: ['user', 'token'],
+        properties: {
+          user: ref('User'),
+          token: { type: 'string', description: 'Signed JWT access token.' },
+        },
+      },      Error: {
         type: 'object',
         required: ['error'],
         properties: {

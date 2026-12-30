@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+﻿import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { openApiDocument } from '../src/http/openapi.js';
 import { Router } from '../src/http/router.js';
@@ -22,13 +22,18 @@ describe('OpenAPI document', () => {
   it('documents every API route', () => {
     const expected = [
       'GET /health',
+      'POST /api/auth/signup',
+      'POST /api/auth/login',
+      'GET /api/auth/me',
       'POST /api/events',
       'GET /api/events',
       'GET /api/events/{id}',
       'POST /api/events/{id}/tiers',
       'POST /api/events/{id}/publish',
       'POST /api/events/{id}/unpublish',
+      'GET /api/organizer/events',
       'POST /api/bookings',
+      'GET /api/bookings',
       'GET /api/bookings/{reference}',
       'POST /api/bookings/{reference}/pay',
       'POST /api/bookings/{reference}/cancel',

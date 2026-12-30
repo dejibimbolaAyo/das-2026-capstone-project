@@ -1,4 +1,4 @@
-// Build 5: open a SQLite database with node:sqlite (built into Node 22.13+).
+﻿// Build 5: open a SQLite database with node:sqlite (built into Node 22.13+).
 //
 // openDatabase(':memory:') gives a fresh, empty database that disappears when it
 // is closed. Tests use that. The server passes a file path, so data survives a
@@ -25,5 +25,12 @@ export function openDatabase(path = MEMORY) {
     db.exec('PRAGMA busy_timeout = 5000;');
   }
   db.exec(SCHEMA);
+
+  // Add password storage to existing databases without deleting user data.
+  const userColumns = db.prepare('PRAGMA table_info(users)').all();
+
+  if (!userColumns.some((column) => column.name === 'password_hash')) {
+    db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
+  }
   return db;
 }

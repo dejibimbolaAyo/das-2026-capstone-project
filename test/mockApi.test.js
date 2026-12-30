@@ -1,184 +1,351 @@
-import { describe, it } from 'node:test';
+import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+
 import {
   listEvents,
   getEvent,
+  signup,
+  login,
+  getMe,
   createBooking,
+  getMyBookings,
+  getBooking,
   pay,
+  cancelBooking,
+  getMyEvents,
+  createEvent,
+  addTier,
+  publishEvent,
+  unpublishEvent,
 } from '../public/js/api.js';
 
-describe('Build 6 mock frontend API', () => {
-  describe('listEvents', () => {
-    it('returns published events only', async () => {
+const originalFetch = globalThis.fetch;
+const originalLocalStorage = globalThis.localStorage;
+
+let requests;
+
+function response(data, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    async json() {
+      return data;
+    },
+  };
+}
+
+function setToken(token = 'test-jwt-token') {
+  const values = new Map([['ticketing_token', token]]);
+
+  globalThis.localStorage = {
+    getItem(key) {
+      return values.get(key) ?? null;
+    },
+    setItem(key, value) {
+      values.set(key, String(value));
+    },
+    removeItem(key) {
+      values.delete(key);
+    },
+  };
+}
+
+function mockFetch(data = { success: true }, status = 200) {
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return response(data, status);
+  };
+}
+
+function lastRequest() {
+  return requests[requests.length - 1];
+}
+
+beforeEach(() => {
+  requests = [];
+  setToken();
+  mockFetch();
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+
+  if (originalLocalStorage === undefined) {
+    delete globalThis.localStorage;
+  } else {
+    globalThis.localStorage = originalLocalStorage;
+  }
+});
+
+describe('Build 7 frontend API', () => {
+  describe('Public event browsing', () => {
+    it('lists events without requiring authentication', async () => {
+      const data = { events: [{ id: 'event-1', title: 'Tech Summit' }] };
+      mockFetch(data);
+
       const result = await listEvents();
 
-      assert.ok(result.events.length > 0);
-      assert.ok(result.events.every((event) => event.status === 'published'));
+      assert.deepEqual(result, data);
+      assert.equal(lastRequest().url, '/api/events?sort=date');
+      assert.equal(lastRequest().options.method, 'GET');
+      assert.equal(lastRequest().options.headers.Authorization, undefined);
     });
 
-    it('searches event titles and venues without case sensitivity', async () => {
-      const result = await listEvents({ q: 'LANDMARK' });
+    it('sends event search and filter parameters', async () => {
+      await listEvents({
+        q: 'Tech Summit',
+        city: 'Lagos',
+        from: '2027-01-01',
+        to: '2027-01-31',
+        maxPriceCents: 500000,
+        onlyAvailable: true,
+        sort: 'price',
+      });
 
+      const url = new URL(lastRequest().url, 'http://localhost');
+
+      assert.equal(url.pathname, '/api/events');
+      assert.equal(url.searchParams.get('q'), 'Tech Summit');
+      assert.equal(url.searchParams.get('city'), 'Lagos');
+      assert.equal(url.searchParams.get('from'), '2027-01-01');
+      assert.equal(url.searchParams.get('to'), '2027-01-31');
+      assert.equal(url.searchParams.get('maxPriceCents'), '500000');
+      assert.equal(url.searchParams.get('onlyAvailable'), 'true');
+      assert.equal(url.searchParams.get('sort'), 'price');
+    });
+
+    it('gets one event using an authenticated request', async () => {
+      await getEvent('event-123');
+
+      assert.equal(lastRequest().url, '/api/events/event-123');
+      assert.equal(
+        lastRequest().options.headers.Authorization,
+        'Bearer test-jwt-token',
+      );
+    });
+
+    it('encodes special characters in event IDs', async () => {
+      await getEvent('event/123');
+
+      assert.equal(lastRequest().url, '/api/events/event%2F123');
+    });
+  });
+
+  describe('Authentication', () => {
+    it('signs up without an existing token', async () => {
+      await signup({
+        email: 'attendee@example.com',
+        password: 'password123',
+        role: 'attendee',
+      });
+
+      assert.equal(lastRequest().url, '/api/auth/signup');
+      assert.equal(lastRequest().options.method, 'POST');
+      assert.equal(lastRequest().options.headers.Authorization, undefined);
       assert.deepEqual(
-        result.events.map((event) => event.title),
-        ['Lagos Tech Meetup'],
+        JSON.parse(lastRequest().options.body),
+        {
+          email: 'attendee@example.com',
+          password: 'password123',
+          role: 'attendee',
+        },
       );
     });
 
-    it('filters events by city', async () => {
-      const result = await listEvents({ city: 'lagos' });
+    it('logs in without an existing token', async () => {
+      await login({
+        email: 'attendee@example.com',
+        password: 'password123',
+      });
 
-      assert.ok(result.events.every((event) => event.city === 'Lagos'));
+      assert.equal(lastRequest().url, '/api/auth/login');
+      assert.equal(lastRequest().options.method, 'POST');
+      assert.equal(lastRequest().options.headers.Authorization, undefined);
     });
 
-    it('filters by maximum ticket price', async () => {
-      const result = await listEvents({ maxPriceCents: 500000 });
+    it('gets the current authenticated user', async () => {
+      await getMe();
 
-      assert.ok(result.events.every(
-        (event) => Math.min(...event.tiers.map((tier) => tier.priceCents)) <= 500000,
-      ));
-    });
-
-    it('can hide sold-out events', async () => {
-      const result = await listEvents({ onlyAvailable: true });
-
-      assert.ok(result.events.every(
-        (event) => event.tiers.some((tier) => tier.seatsLeft > 0),
-      ));
-    });
-
-    it('rejects an unknown sort option', async () => {
-      await assert.rejects(
-        listEvents({ sort: 'unknown' }),
-        { code: 'VALIDATION', status: 400 },
-      );
-    });
-
-    it('does not mutate the original event data when sorting', async () => {
-      const before = (await listEvents()).events.map((event) => event.id);
-
-      await listEvents({ sort: 'price' });
-
-      const after = (await listEvents()).events.map((event) => event.id);
-
-      assert.deepEqual(after, before);
-    });
-  });
-
-  describe('getEvent', () => {
-    it('returns an event with its ticket tiers', async () => {
-      const event = await getEvent('evt-lagos-tech');
-
-      assert.equal(event.title, 'Lagos Tech Meetup');
-      assert.ok(Array.isArray(event.tiers));
-      assert.ok(event.tiers.length > 0);
-    });
-
-    it('returns NOT_FOUND for an unknown event', async () => {
-      await assert.rejects(
-        getEvent('unknown-event'),
-        { code: 'NOT_FOUND', status: 404 },
+      assert.equal(lastRequest().url, '/api/auth/me');
+      assert.equal(
+        lastRequest().options.headers.Authorization,
+        'Bearer test-jwt-token',
       );
     });
   });
 
-  describe('createBooking', () => {
-    it('creates a pending booking with the correct amount', async () => {
-      const booking = await createBooking({
-        tierId: 'tier-lagos-general',
-        quantity: 2,
-      });
+  describe('Attendee bookings', () => {
+    it('creates a booking with the correct request body', async () => {
+      await createBooking({ tierId: 'tier-123', quantity: 2 });
 
-      assert.equal(booking.status, 'pending');
-      assert.equal(booking.quantity, 2);
-      assert.equal(booking.amountCents, 1000000);
-      assert.ok(booking.holdUntil);
-    });
-
-    it('rejects quantities outside the allowed range', async () => {
-      for (const quantity of [0, -1, 1.5, 11]) {
-        await assert.rejects(
-          createBooking({ tierId: 'tier-lagos-general', quantity }),
-          { code: 'VALIDATION', status: 400 },
-        );
-      }
-    });
-
-    it('rejects booking more tickets than are available', async () => {
-      await assert.rejects(
-        createBooking({
-          tierId: 'tier-lagos-vip',
-          quantity: 1,
-        }),
-        { code: 'SOLD_OUT', status: 409 },
+      assert.equal(lastRequest().url, '/api/bookings');
+      assert.equal(lastRequest().options.method, 'POST');
+      assert.deepEqual(
+        JSON.parse(lastRequest().options.body),
+        { tierId: 'tier-123', quantity: 2 },
       );
     });
 
-    it('reduces available seats after a booking', async () => {
-      const before = await getEvent('evt-abuja-jazz');
+    it('lists the authenticated attendee bookings', async () => {
+      await getMyBookings();
 
-      await createBooking({
-        tierId: 'tier-jazz-standard',
-        quantity: 1,
+      assert.equal(lastRequest().url, '/api/bookings');
+      assert.equal(lastRequest().options.method, 'GET');
+    });
+
+    it('gets a booking using its reference', async () => {
+      await getBooking('BOOK-123');
+
+      assert.equal(lastRequest().url, '/api/bookings/BOOK-123');
+    });
+
+    it('encodes special characters in booking references', async () => {
+      await getBooking('BOOK/123');
+
+      assert.equal(lastRequest().url, '/api/bookings/BOOK%2F123');
+    });
+
+    it('sends a payment token', async () => {
+      await pay('BOOK-123', 'tok_success');
+
+      assert.equal(lastRequest().url, '/api/bookings/BOOK-123/pay');
+      assert.equal(lastRequest().options.method, 'POST');
+      assert.deepEqual(
+        JSON.parse(lastRequest().options.body),
+        { paymentToken: 'tok_success' },
+      );
+    });
+
+    it('cancels a booking', async () => {
+      await cancelBooking('BOOK-123');
+
+      assert.equal(lastRequest().url, '/api/bookings/BOOK-123/cancel');
+      assert.equal(lastRequest().options.method, 'POST');
+      assert.equal(lastRequest().options.body, undefined);
+    });
+  });
+
+  describe('Organizer event management', () => {
+    it('lists the authenticated organizer events', async () => {
+      await getMyEvents();
+
+      assert.equal(lastRequest().url, '/api/organizer/events');
+      assert.equal(lastRequest().options.method, 'GET');
+    });
+
+    it('creates an event', async () => {
+      const details = {
+        title: 'Tech Summit',
+        city: 'Lagos',
+        venue: 'Conference Centre',
+      };
+
+      await createEvent(details);
+
+    assert.equal(lastRequest().url, '/api/events');
+      assert.equal(lastRequest().options.method, 'POST');
+      assert.deepEqual(
+        JSON.parse(lastRequest().options.body),
+        details,
+      );
+    });
+
+    it('adds a ticket tier to an event', async () => {
+      const details = {
+        name: 'General Admission',
+        priceCents: 500000,
+        capacity: 100,
+      };
+
+      await addTier('event-123', details);
+
+      assert.equal(lastRequest().url, '/api/events/event-123/tiers');
+      assert.equal(lastRequest().options.method, 'POST');
+      assert.deepEqual(
+        JSON.parse(lastRequest().options.body),
+        details,
+      );
+    });
+
+    it('publishes an event', async () => {
+      await publishEvent('event-123');
+
+      assert.equal(lastRequest().url, '/api/events/event-123/publish');
+      assert.equal(lastRequest().options.method, 'POST');
+    });
+
+    it('unpublishes an event', async () => {
+      await unpublishEvent('event-123');
+
+      assert.equal(lastRequest().url, '/api/events/event-123/unpublish');
+      assert.equal(lastRequest().options.method, 'POST');
+    });
+  });
+
+  describe('API error handling', () => {
+    it('converts API errors into errors with status and code', async () => {
+      mockFetch({
+        error: {
+          code: 'NOT_FOUND',
+          message: 'Event not found',
+        },
+      }, 404);
+
+      await assert.rejects(
+        getEvent('missing-event'),
+        {
+          code: 'NOT_FOUND',
+          status: 404,
+          message: 'Event not found',
+        },
+      );
+    });
+
+    it('reports network failures clearly', async () => {
+      globalThis.fetch = async () => {
+        throw new Error('Connection refused');
+      };
+
+      await assert.rejects(
+        listEvents(),
+        {
+          code: 'NETWORK_ERROR',
+          status: 0,
+        },
+      );
+    });
+
+    it('handles an unsuccessful response without JSON', async () => {
+      globalThis.fetch = async () => ({
+        ok: false,
+        status: 500,
+        async json() {
+          throw new Error('Invalid JSON');
+        },
       });
 
-      const after = await getEvent('evt-abuja-jazz');
+      await assert.rejects(
+        getMe(),
+        {
+          code: 'REQUEST_FAILED',
+          status: 500,
+        },
+      );
+    });
+
+    it('sends JSON content type when a request has a body', async () => {
+      await createBooking({ tierId: 'tier-123', quantity: 1 });
 
       assert.equal(
-        after.tiers[0].seatsLeft,
-        before.tiers[0].seatsLeft - 1,
-      );
-    });
-  });
-
-  describe('pay', () => {
-    it('successfully pays for a pending booking', async () => {
-      const booking = await createBooking({
-        tierId: 'tier-comedy-regular',
-        quantity: 1,
-      });
-
-      const result = await pay(booking.reference, 'tok_success');
-
-      assert.equal(result.status, 'paid');
-      assert.equal(result.reference, booking.reference);
-    });
-
-    it('declines an invalid payment but allows a retry', async () => {
-      const booking = await createBooking({
-        tierId: 'tier-jazz-standard',
-        quantity: 1,
-      });
-
-      await assert.rejects(
-        pay(booking.reference, 'tok_declined'),
-        { code: 'PAYMENT_DECLINED', status: 402 },
-      );
-
-      const retry = await pay(booking.reference, 'tok_success');
-
-      assert.equal(retry.status, 'paid');
-    });
-
-    it('rejects payment for an unknown booking', async () => {
-      await assert.rejects(
-        pay('UNKNOWN-BOOKING', 'tok_success'),
-        { code: 'NOT_FOUND', status: 404 },
+        lastRequest().options.headers['Content-Type'],
+        'application/json',
       );
     });
 
-    it('rejects paying an already-paid booking', async () => {
-      const booking = await createBooking({
-        tierId: 'tier-comedy-regular',
-        quantity: 1,
-      });
+    it('does not send a body for requests without one', async () => {
+      await getMyBookings();
 
-      await pay(booking.reference, 'tok_success');
-
-      await assert.rejects(
-        pay(booking.reference, 'tok_success'),
-        { code: 'INVALID_TRANSITION', status: 409 },
-      );
+      assert.equal(lastRequest().options.body, undefined);
     });
   });
 });

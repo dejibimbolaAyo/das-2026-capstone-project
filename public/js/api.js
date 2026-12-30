@@ -1,117 +1,175 @@
-// The API seam. Pages call only these functions and never call fetch.
-// For now they read from mockData.js and return the same shapes as the real API
-// (docs/api-examples.md). In Build 7 this ONE file switches to fetch('/api/...').
+import { getToken } from './session.js';
 
-import { mockEvents } from './mockData.js';
+const API_BASE = '/api';
 
-const DELAY_MS = 300;          // pretend network time, so pages need a loading state
-const HOLD_SECONDS = 10 * 60;  // how long a pending booking holds its seats (mock only)
-const SUCCESS_TOKEN = 'tok_success';
-
-// A working copy, so bookings change what the pages see.
-const events = structuredClone(mockEvents);
-const bookings = new Map();
-let bookingCounter = 0;
-
-function wait() {
-  return new Promise((resolve) => setTimeout(resolve, DELAY_MS));
-}
-
-// Same shape as the real error body: { code, message }, plus the HTTP status.
-function apiError(status, code, message) {
-  return Object.assign(new Error(message), { status, code });
-}
-
-function copy(value) {
-  return structuredClone(value);
-}
-
-function lowestPrice(event) {
-  return Math.min(...event.tiers.map((t) => t.priceCents));
-}
-
-function seatsLeft(event) {
-  return event.tiers.reduce((sum, t) => sum + t.seatsLeft, 0);
-}
-
-// GET /api/events -> { events: [...] }
-export async function listEvents({ q = '', city = '', maxPriceCents, onlyAvailable = false, sort = 'date' } = {}) {
-  await wait();
-  if (!['date', 'price', 'availability'].includes(sort)) {
-  throw apiError(400, 'VALIDATION', 'Unknown sort option');
-}
-
-if (
-  maxPriceCents !== undefined &&
-  (!Number.isSafeInteger(maxPriceCents) || maxPriceCents < 0)
-) {
-  throw apiError(400, 'VALIDATION', 'Maximum price must be a non-negative whole number');
-}
-  const needle = q.trim().toLowerCase();
-  let result = events.filter((e) => e.status === 'published');
-  if (needle) result = result.filter((e) => `${e.title} ${e.venue}`.toLowerCase().includes(needle));
-  if (city) result = result.filter((e) => e.city.toLowerCase() === city.toLowerCase());
-  if (Number.isFinite(maxPriceCents)) result = result.filter((e) => lowestPrice(e) <= maxPriceCents);
-  if (onlyAvailable) result = result.filter((e) => seatsLeft(e) > 0);
-
-  const sorters = {
-    date: (a, b) => a.startsAt.localeCompare(b.startsAt),
-    price: (a, b) => lowestPrice(a) - lowestPrice(b),
-    availability: (a, b) => seatsLeft(b) - seatsLeft(a),
+async function request(path, {
+  method = 'GET',
+  body,
+  auth = true,
+} = {}) {
+  const headers = {
+    Accept: 'application/json',
   };
-  result = [...result].sort(sorters[sort] ?? sorters.date);
-  return { events: copy(result) };
-}
 
-// GET /api/events/:id -> the event with its tiers
-export async function getEvent(id) {
-  await wait();
-  const event = events.find((e) => e.id === id && e.status === 'published');
-  if (!event) throw apiError(404, 'NOT_FOUND', 'No such event');
-  return copy(event);
-}
-
-// POST /api/bookings -> a pending booking
-export async function createBooking({ tierId, quantity }) {
-  await wait();
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
-    throw apiError(400, 'VALIDATION', 'Quantity must be a whole number from 1 to 10');
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
   }
-  const event = events.find((e) => e.tiers.some((t) => t.id === tierId));
-  const tier = event?.tiers.find((t) => t.id === tierId);
-  if (!tier) throw apiError(404, 'NOT_FOUND', 'No such ticket tier');
-  if (quantity > tier.seatsLeft) {
-    throw apiError(409, 'SOLD_OUT', `Only ${tier.seatsLeft} ticket(s) left in ${tier.name}`);
-  }
-  tier.sold += quantity;
-  tier.seatsLeft -= quantity;
 
-  bookingCounter += 1;
-  const booking = {
-    reference: `BK-${String(bookingCounter).padStart(4, '0')}`,
-    eventId: event.id,
-    tierId,
-    quantity,
-    amountCents: tier.priceCents * quantity,
-    status: 'pending',
-    holdUntil: new Date(Date.now() + HOLD_SECONDS * 1000).toISOString(), // the real API gets this in Build 8
-  };
-  bookings.set(booking.reference, booking);
-  return copy(booking);
+  const token = auth ? getToken() : null;
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw Object.assign(
+      new Error('Cannot connect to the server. Check that it is running.'),
+      { status: 0, code: 'NETWORK_ERROR' },
+    );
+  }
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    const errorData = data?.error ?? {};
+
+    throw Object.assign(
+      new Error(errorData.message || `Request failed (${response.status})`),
+      {
+        status: response.status,
+        code: errorData.code || 'REQUEST_FAILED',
+      },
+    );
+  }
+
+  return data;
 }
 
-// POST /api/bookings/:reference/pay. tok_success pays, anything else is declined.
-export async function pay(reference, paymentToken) {
-  await wait();
-  const booking = bookings.get(reference);
-  if (!booking) throw apiError(404, 'NOT_FOUND', 'No such booking');
-  if (booking.status !== 'pending') {
-  throw apiError(409, 'INVALID_TRANSITION', 'Booking cannot be paid in its current state');
-}
-  if (paymentToken !== SUCCESS_TOKEN) {
-    // The booking stays pending, so the user can try again.
-    throw apiError(402, 'PAYMENT_DECLINED', 'Card declined');
+// Public event browsing
+export function listEvents({
+  q = '',
+  city = '',
+  from,
+  to,
+  maxPriceCents,
+  onlyAvailable = false,
+  sort = 'date',
+} = {}) {
+  const params = new URLSearchParams();
+
+  if (q) params.set('q', q);
+  if (city) params.set('city', city);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+
+  if (maxPriceCents !== undefined) {
+    params.set('maxPriceCents', String(maxPriceCents));
   }
-  booking.status = 'paid';
-  return copy(booking);
+
+  if (onlyAvailable) params.set('onlyAvailable', 'true');
+  if (sort) params.set('sort', sort);
+
+  const query = params.toString();
+
+  return request(`/events${query ? `?${query}` : ''}`, {
+    auth: false,
+  });
+}
+
+export function getEvent(id) {
+  return request(`/events/${encodeURIComponent(id)}`);
+}
+
+// Authentication
+export function signup(details) {
+  return request('/auth/signup', {
+    method: 'POST',
+    body: details,
+    auth: false,
+  });
+}
+
+export function login(details) {
+  return request('/auth/login', {
+    method: 'POST',
+    body: details,
+    auth: false,
+  });
+}
+
+export function getMe() {
+  return request('/auth/me');
+}
+
+// Attendee bookings
+export function createBooking({ tierId, quantity }) {
+  return request('/bookings', {
+    method: 'POST',
+    body: { tierId, quantity },
+  });
+}
+
+export function getMyBookings() {
+  return request('/bookings');
+}
+
+export function getBooking(reference) {
+  return request(`/bookings/${encodeURIComponent(reference)}`);
+}
+
+export function pay(reference, paymentToken) {
+  return request(`/bookings/${encodeURIComponent(reference)}/pay`, {
+    method: 'POST',
+    body: { paymentToken },
+  });
+}
+
+export function cancelBooking(reference) {
+  return request(`/bookings/${encodeURIComponent(reference)}/cancel`, {
+    method: 'POST',
+  });
+}
+
+// Organizer event management
+export function getMyEvents() {
+  return request('/organizer/events');
+}
+export function createEvent(details) {
+  return request('/events', {
+    method: 'POST',
+    body: details,
+  });
+}
+
+export function addTier(eventId, details) {
+  return request(`/events/${encodeURIComponent(eventId)}/tiers`, {
+    method: 'POST',
+    body: details,
+  });
+}
+
+export function publishEvent(eventId) {
+  return request(`/events/${encodeURIComponent(eventId)}/publish`, {
+    method: 'POST',
+  });
+}
+
+export function unpublishEvent(eventId) {
+  return request(`/events/${encodeURIComponent(eventId)}/unpublish`, {
+    method: 'POST',
+  });
 }

@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+﻿import { createReadStream } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -28,6 +28,8 @@ const STATUS_BY_CODE = {
   INVALID_JSON: 400,
   INVALID_PATH: 400,
   UNAUTHENTICATED: 401,
+  INVALID_CREDENTIALS: 401,
+  EMAIL_TAKEN: 409,
   PAYMENT_DECLINED: 402,
   FORBIDDEN: 403,
   NOT_FOUND: 404,

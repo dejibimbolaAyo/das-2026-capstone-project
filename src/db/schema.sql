@@ -1,4 +1,4 @@
--- Build 5: the database schema. Run by src/db/connection.js every time it
+﻿-- Build 5: the database schema. Run by src/db/connection.js every time it
 -- opens a database. Every statement is IF NOT EXISTS, so running it again on a
 -- database that already has data changes nothing.
 --
@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   name        TEXT,
   email       TEXT UNIQUE,
   role        TEXT CHECK (role IN ('organizer', 'attendee', 'staff')),
+  password_hash TEXT,
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 

@@ -1,4 +1,4 @@
-import { after, before, describe, it } from 'node:test';
+﻿import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppServer } from '../src/http/app.js';
 
@@ -50,7 +50,7 @@ describe('HTTP app', () => {
     const response = await fetch(`${baseUrl}/`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /^text\/html/);
-    assert.match(await response.text(), /Event Ticketing/);
+    assert.match(await response.text(), /SPIDGE EVENTS/i);
   });
 
   it('serves an extensionless path as its .html page', async () => {

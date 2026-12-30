@@ -1,19 +1,35 @@
-// Build 4: a repository that keeps everything in memory.
-// It only reads and writes. Every rule lives in the services.
-// Build 5 adds src/repositories/sqlite.js with the same async methods. The
-// server uses SQLite; this one stays for fast tests and comparison.
-//
-// Records are copied in and out, so a caller can never change stored data by
-// editing an object it was handed. That is how a real database behaves too.
+﻿ // Build 4: in-memory repository used by fast tests.
+ // Build 7 adds users and attendee booking lookup.
 
 const copy = (record) => (record === undefined ? undefined : structuredClone(record));
 
 export function createMemoryRepository() {
-  const events = new Map(); // eventId -> event
-  const tiers = new Map(); // tierId -> tier
-  const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
+  const users = new Map();
+  const userEmails = new Map();
+  const events = new Map();
+  const tiers = new Map();
+  const bookings = new Map();
 
   return {
+    async insertUser(user) {
+      const existingId = userEmails.get(user.email.toLowerCase());
+      if (existingId) return undefined;
+
+      const record = copy(user);
+      users.set(record.id, record);
+      userEmails.set(record.email.toLowerCase(), record.id);
+      return copy(record);
+    },
+
+    async findUserByEmail(email) {
+      const id = userEmails.get(email.toLowerCase());
+      return copy(users.get(id));
+    },
+
+    async findUserById(id) {
+      return copy(users.get(id));
+    },
+
     async insertEvent(event) {
       events.set(event.id, copy(event));
       return copy(event);
@@ -44,9 +60,6 @@ export function createMemoryRepository() {
       return [...tiers.values()].filter((tier) => tier.eventId === eventId).map(copy);
     },
 
-    // The same contract as sqlite.js: check and take the seats in one step.
-    // There is no `await` between the check and the change, and JavaScript
-    // runs one piece of code at a time, so no other request can get in between.
     async reserveSeats(tierId, quantity) {
       const tier = tiers.get(tierId);
       if (!tier || tier.sold + quantity > tier.capacity) return false;
@@ -66,6 +79,11 @@ export function createMemoryRepository() {
     },
     async findBookingByReference(reference) {
       return copy(bookings.get(reference));
+    },
+    async listBookingsForUser(userId) {
+      return [...bookings.values()]
+        .filter((booking) => booking.userId === userId)
+        .map(copy);
     },
     async updateBooking(booking) {
       bookings.set(booking.reference, copy(booking));

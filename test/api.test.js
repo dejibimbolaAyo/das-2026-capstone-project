@@ -1,4 +1,4 @@
-// API-level tests: start the real server on a free port and talk to it with fetch.
+﻿// API-level tests: start the real server on a free port and talk to it with fetch.
 // One test (or more) for every acceptance criterion of S02 to S07.
 // Build 5: the whole suite runs twice, once per repository, so SQLite must
 // behave exactly like the in-memory version.
@@ -9,10 +9,13 @@ import { createTicketingServer } from '../src/server.js';
 import { createMockPaymentGateway } from '../src/lib/mockPaymentGateway.js';
 import { createMemoryRepository } from '../src/repositories/memory.js';
 import { createSqliteRepository } from '../src/repositories/sqlite.js';
+import { signToken } from '../src/lib/token.js';
 
 const ORGANIZER = 'org-1';
+const OTHER_ORGANIZER = 'org-2';
 const ADA = 'ada';
 const BAYO = 'bayo';
+const TEST_SECRET = 'build-7-test-secret-at-least-32-characters-long';
 
 const REPOSITORIES = { memory: createMemoryRepository, sqlite: createSqliteRepository };
 
@@ -21,35 +24,75 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
     let server;
     let baseUrl;
     let gateway;
+    let repository;
+    let tokens;
+    let userIds;
 
-    // A fresh server for every test, so no test depends on another.
+    // Create real test accounts and signed tokens before every test.
     beforeEach(async () => {
       if (server) await new Promise((resolve) => server.close(resolve));
+
       gateway = createMockPaymentGateway();
-      server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway });
+      repository = makeRepository();
+      tokens = {};
+      userIds = {};
+
+      server = createTicketingServer({
+        repository,
+        paymentGateway: gateway,
+        tokenSecret: TEST_SECRET,
+      });
+
       await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(0, '127.0.0.1', resolve);
       });
+
       baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+      for (const [key, role] of [
+        [ORGANIZER, 'organizer'],
+        [OTHER_ORGANIZER, 'organizer'],
+        [ADA, 'attendee'],
+        [BAYO, 'attendee'],
+      ]) {
+        const response = await fetch(`${baseUrl}/api/auth/signup`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email: `${key}@example.com`,
+            password: 'password123',
+            role,
+          }),
+        });
+
+        const result = await response.json();
+        assert.equal(response.status, 201, `Could not create test account: ${key}`);
+
+        tokens[key] = result.token;
+        userIds[key] = result.user.id;
+      }
     });
 
     after(async () => {
       if (server) await new Promise((resolve) => server.close(resolve));
     });
 
-    async function call(method, path, { user, body } = {}) {
+    async function call(method, path, { user, body, token } = {}) {
       const headers = {};
-      if (user) headers['x-user-id'] = user;
+
+      if (token) headers.authorization = `Bearer ${token}`;
+      else if (user) headers.authorization = `Bearer ${tokens[user]}`;
       if (body !== undefined) headers['content-type'] = 'application/json';
+
       const response = await fetch(`${baseUrl}${path}`, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
       });
+
       return { status: response.status, body: await response.json() };
     }
-
     const assertError = (result, status, code) => {
       assert.equal(result.status, status);
       // Every error has exactly the same shape.
@@ -90,12 +133,111 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
     const pay = (user, reference, paymentToken = 'tok_success') =>
       call('POST', `/api/bookings/${reference}/pay`, { user, body: { paymentToken } });
 
+    describe('Build 7 authentication and authorization', () => {
+      it('rejects an invalid or edited bearer token', async () => {
+        assertError(
+          await call('POST', '/api/events', {
+            token: 'not-a-valid-token',
+            body: { title: 'Test', city: 'Lagos', startsAt: '2026-12-05' },
+          }),
+          401,
+          'UNAUTHENTICATED',
+        );
+
+        const editedToken = `${tokens[ADA].split('.').slice(0, 2).join('.')}.invalidsignature`;
+
+        assertError(
+          await call('POST', '/api/events', {
+            token: editedToken,
+            body: { title: 'Test', city: 'Lagos', startsAt: '2026-12-05' },
+          }),
+          401,
+          'UNAUTHENTICATED',
+        );
+      });
+
+      it('rejects an expired bearer token', async () => {
+        const expiredToken = signToken(
+          { userId: userIds[ADA], role: 'attendee' },
+          {
+            secret: TEST_SECRET,
+            now: Date.now() - 3600000,
+            expiresIn: 60,
+          },
+        );
+
+        assertError(
+          await call('POST', '/api/events', {
+            token: expiredToken,
+            body: { title: 'Test', city: 'Lagos', startsAt: '2026-12-05' },
+          }),
+          401,
+          'UNAUTHENTICATED',
+        );
+      });
+
+      it('does not allow an attendee to create an event', async () => {
+        assertError(
+          await call('POST', '/api/events', {
+            user: ADA,
+            body: { title: 'Test', city: 'Lagos', startsAt: '2026-12-05' },
+          }),
+          403,
+          'FORBIDDEN',
+        );
+      });
+    });
+
+    describe('Build 7 organizer event ownership', () => {
+      it('returns only events belonging to the authenticated organizer', async () => {
+        const firstEvent = await createEvent();
+
+        const secondResult = await call('POST', '/api/events', {
+          user: OTHER_ORGANIZER,
+          body: {
+            title: 'Abuja Developer Conference',
+            city: 'Abuja',
+            venue: 'Conference Centre',
+            startsAt: '2027-01-15T17:00:00Z',
+          },
+        });
+
+        assert.equal(secondResult.status, 201);
+
+        const firstList = await call('GET', '/api/organizer/events', {
+          user: ORGANIZER,
+        });
+
+        const secondList = await call('GET', '/api/organizer/events', {
+          user: OTHER_ORGANIZER,
+        });
+
+        assert.deepEqual(firstList.body.events.map((event) => event.id), [firstEvent.id]);
+        assert.deepEqual(secondList.body.events.map((event) => event.id), [secondResult.body.id]);
+      });
+
+      it('does not allow an attendee to access organizer events', async () => {
+        assertError(
+          await call('GET', '/api/organizer/events', { user: ADA }),
+          403,
+          'FORBIDDEN',
+        );
+      });
+
+      it('requires authentication to access organizer events', async () => {
+        assertError(
+          await call('GET', '/api/organizer/events'),
+          401,
+          'UNAUTHENTICATED',
+        );
+      });
+    });
     describe('S02 create an event', () => {
       it('saves a draft with a new id that is not on the public list', async () => {
         const event = await createEvent();
         assert.equal(event.status, 'draft');
         assert.match(event.id, /^[0-9a-f-]{36}$/);
-        assert.equal(event.organizerId, ORGANIZER);
+        assert.equal(event.organizerId, userIds[ORGANIZER]);
         const list = await call('GET', '/api/events');
         assert.deepEqual(list.body.events, []);
       });
@@ -119,7 +261,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         });
       }
 
-      it('requires the x-user-id header', async () => {
+      it('requires a valid login token', async () => {
         const result = await call('POST', '/api/events', { body: { title: 'T', city: 'Lagos', startsAt: '2026-12-05' } });
         assertError(result, 401, 'UNAUTHENTICATED');
       });
@@ -277,6 +419,39 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       });
     });
 
+    describe('Build 7 personal booking list', () => {
+      it('returns only the authenticated attendee bookings', async () => {
+        const { tier } = await publishedEventWithTier();
+        const adaBooking = await book(ADA, tier.id, 1);
+
+        assert.equal(adaBooking.status, 201);
+
+        const adaTickets = await call('GET', '/api/bookings', { user: ADA });
+        const bayoTickets = await call('GET', '/api/bookings', { user: BAYO });
+
+        assert.equal(adaTickets.status, 200);
+        assert.equal(adaTickets.body.bookings.length, 1);
+        assert.equal(
+          adaTickets.body.bookings[0].reference,
+          adaBooking.body.reference,
+        );
+
+        assert.equal(bayoTickets.status, 200);
+        assert.deepEqual(bayoTickets.body.bookings, []);
+
+        assert.equal('userId' in adaTickets.body.bookings[0], false);
+        assert.equal('chargeId' in adaTickets.body.bookings[0], false);
+      });
+
+      it('requires attendee authentication to list bookings', async () => {
+        assertError(
+          await call('GET', '/api/bookings'),
+          401,
+          'UNAUTHENTICATED',
+        );
+      });
+    });
+
     describe('S07 pay for a booking (mock payment)', () => {
       async function pendingBooking() {
         const { tier } = await publishedEventWithTier({ priceCents: 2500, capacity: 5 });
@@ -317,7 +492,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       it('two pay requests at the same moment still charge only once', async () => {
         const slowGateway = createMockPaymentGateway({ delayMs: 20 });
         await new Promise((resolve) => server.close(resolve));
-        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway });
+        server = createTicketingServer({ repository, paymentGateway: slowGateway, tokenSecret: TEST_SECRET });
         await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
         baseUrl = `http://127.0.0.1:${server.address().port}`;
 

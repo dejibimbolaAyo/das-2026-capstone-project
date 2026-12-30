@@ -1,4 +1,4 @@
-// Booking rules for the API: book, pay (mock), cancel.
+﻿// Booking rules for the API: book, pay (mock), cancel.
 //
 // Overselling (Build 5): in Build 4 we read the tier, checked for room, and then
 // saved `sold + quantity`. With an `await` between the read and the save, fifty
@@ -77,6 +77,12 @@ export function createBookingService({ repository, paymentGateway, now = () => n
         await repository.releaseSeats(tierId, quantity);
         throw error;
       }
+    },
+
+    async listBookings(actorId) {
+      const userId = requireActor(actorId);
+      const bookings = await repository.listBookingsForUser(userId);
+      return bookings.map(toPublicBooking);
     },
 
     async getBooking(actorId, reference) {

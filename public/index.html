@@ -1,23 +1,49 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing</title>
-    <link rel="stylesheet" href="/css/styles.css">
-  </head>
-  <body>
-    <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a14">
+  <meta name="description" content="Discover unforgettable events, book tickets and experience more with Spidge Events.">
+  <title>Spidge Events — Discover What's Happening</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/"><span class="brand-mark">S</span>SPIDGE EVENTS</a>
+    <nav class="header-nav" aria-label="Main navigation">
+      <a href="#discover">Discover</a>
       <a href="/docs">API docs</a>
-    </header>
-    <main>
-      <h1>Find an event</h1>
+      <a class="nav-cta" href="/login.html">Sign in / Join</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-content">
+        <span class="eyebrow">Find your next experience</span>
+        <h1>Make plans.<br><span>Make memories.</span></h1>
+        <p>Discover events worth showing up for. Find your people, explore new experiences and book your next unforgettable moment.</p>
+        <a class="hero-link" href="#discover">Explore events <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section id="discover" aria-labelledby="discover-title">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">What's happening</span>
+          <h2 id="discover-title">Discover events</h2>
+          <p>Find something exciting happening near you.</p>
+        </div>
+      </div>
 
       <form id="filters" class="filters">
         <div class="field">
           <label for="q">Search events</label>
-          <input id="q" name="q" type="search" placeholder="Title or venue">
+          <input id="q" name="q" type="search" placeholder="Search title or venue">
         </div>
         <div class="field">
           <label for="city">City</label>
@@ -25,7 +51,7 @@
         </div>
         <div class="field">
           <label for="maxPrice">Maximum price (₦)</label>
-          <input id="maxPrice" name="maxPrice" type="number" min="0" step="100" inputmode="numeric">
+          <input id="maxPrice" name="maxPrice" type="number" min="0" step="100" inputmode="numeric" placeholder="Any price">
         </div>
         <div class="field">
           <label for="sort">Sort by</label>
@@ -35,12 +61,15 @@
             <option value="availability">Availability</option>
           </select>
         </div>
-        <button type="submit" class="primary">Apply</button>
+        <button type="submit" class="primary">Search events</button>
       </form>
 
-      <p id="status" role="status" class="status"></p>
+      <p id="status" role="status" aria-live="polite" class="status">Loading events...</p>
       <ul id="events" class="event-list"></ul>
-    </main>
-    <script type="module" src="/js/pages/home.js"></script>
-  </body>
+    </section>
+  </main>
+
+  <footer>© 2026 Spidge Events. Discover more. Experience more.</footer>
+  <script type="module" src="/js/pages/home.js"></script>
+</body>
 </html>

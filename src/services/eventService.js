@@ -1,4 +1,4 @@
-// Event rules for the API: create, add tiers, publish, unpublish, search.
+﻿// Event rules for the API: create, add tiers, publish, unpublish, search.
 // The repository is passed in, so tests (and Build 5) can give it a different one.
 
 import { DomainError } from '../domain/errors.js';
@@ -8,7 +8,7 @@ import { requireDate, requireText, requireWholeNumber } from '../domain/validati
 
 export function requireActor(actorId) {
   if (typeof actorId !== 'string' || actorId.trim() === '') {
-    throw new DomainError('UNAUTHENTICATED', 'Say who you are with the x-user-id header');
+    throw new DomainError('UNAUTHENTICATED', 'A valid login is required');
   }
   return actorId.trim();
 }
@@ -100,6 +100,13 @@ export function createEventService({ repository }) {
       return withTiers(event);
     },
 
+    async listOwnEvents(actorId) {
+      const organizerId = requireActor(actorId);
+      const events = (await repository.listEvents())
+        .filter((event) => event.organizerId === organizerId);
+
+      return Promise.all(events.map((event) => withTiers(event)));
+    },
     async searchPublishedEvents(criteria = {}, sortBy = 'date') {
       const published = (await repository.listEvents()).filter((event) => event.status === 'published');
       const summaries = await Promise.all(
