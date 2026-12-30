@@ -3,54 +3,113 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Organizer Dashboard | Event Ticketing</title>
+  <meta name="theme-color" content="#f5f1e9">
+  <title>Organizer Studio | SPIDGE EVENTS</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
-<body>
+<body class="organizer-page">
+
   <header class="site-header">
-    <a class="brand" href="/">Event Ticketing</a>
+    <a class="brand" href="/">SPIDGE EVENTS<span>.</span></a>
     <nav>
-      <a href="/">Browse events</a>
+      <a href="/">Discover events</a>
+      <a href="/tickets">My tickets</a>
       <a href="/login">Account</a>
     </nav>
   </header>
 
-  <main>
-    <h1>Organizer Dashboard</h1>
-    <p>Create events, manage ticket tiers and publish your events.</p>
+  <main class="organizer-main">
 
-    <section>
-      <h2>Create an event</h2>
-      <form id="event-form" class="filters">
-        <div class="field">
-          <label for="title">Event title</label>
-          <input id="title" name="title" required>
+    <section class="organizer-hero">
+      <div class="organizer-hero-copy">
+        <p class="organizer-eyebrow">THE ORGANIZER STUDIO / SPIDGE EVENTS</p>
+        <h1>Make it happen.<br><span>Bring people together.</span></h1>
+        <p class="organizer-intro">
+          Create experiences, manage your tickets and put your next event
+          in front of the people who matter.
+        </p>
+        <a class="organizer-text-link" href="#create-event">CREATE YOUR NEXT EVENT ↓</a>
+      </div>
+
+      <div class="organizer-hero-art">
+        <span class="organizer-art-index">SE / 001</span>
+        <div class="organizer-art-message">
+          <span>IDEAS BECOME</span>
+          <strong>EVENTS.</strong>
+          <span>EVENTS BECOME MEMORIES.</span>
         </div>
-        <div class="field">
-          <label for="city">City</label>
-          <input id="city" name="city" required>
+        <span class="organizer-art-bottom">YOUR STAGE STARTS HERE.</span>
+      </div>
+    </section>
+
+    <section class="organizer-workspace" id="create-event">
+      <div class="organizer-section-heading">
+        <div>
+          <p class="organizer-eyebrow">01 / GET STARTED</p>
+          <h2>Create an event<span>.</span></h2>
         </div>
-        <div class="field">
-          <label for="venue">Venue</label>
-          <input id="venue" name="venue">
+        <p>Every great experience starts with an idea.</p>
+      </div>
+
+      <form id="event-form" class="organizer-event-form">
+        <div class="organizer-form-heading">
+          <span>NEW EVENT</span>
+          <span>EVENT DETAILS / 01</span>
         </div>
-        <div class="field">
-          <label for="startsAt">Event date and time</label>
-          <input id="startsAt" name="startsAt" type="datetime-local" required>
+
+        <div class="organizer-form-grid">
+          <div class="field organizer-field organizer-field-wide">
+            <label for="title">Event title</label>
+            <input id="title" name="title" placeholder="Give your event a name" required>
+          </div>
+
+          <div class="field organizer-field">
+            <label for="city">City</label>
+            <input id="city" name="city" placeholder="e.g. Akure" required>
+          </div>
+
+          <div class="field organizer-field">
+            <label for="venue">Venue</label>
+            <input id="venue" name="venue" placeholder="Event venue or location">
+          </div>
+
+          <div class="field organizer-field organizer-field-wide">
+            <label for="startsAt">Event date and time</label>
+            <input id="startsAt" name="startsAt" type="datetime-local" required>
+          </div>
         </div>
-        <button id="create-event-button" class="primary" type="submit">Create event</button>
-        <p id="event-message" role="alert" class="error"></p>
+
+        <div class="organizer-form-footer">
+          <p id="event-message" role="alert" class="error"></p>
+          <button id="create-event-button" class="primary organizer-create-button" type="submit">
+            Create event <span>↗</span>
+          </button>
+        </div>
       </form>
     </section>
 
-    <hr>
+    <section class="organizer-events-section">
+      <div class="organizer-section-heading">
+        <div>
+          <p class="organizer-eyebrow">02 / YOUR ACTIVITY</p>
+          <h2>Manage your events<span>.</span></h2>
+        </div>
+        <p>Everything you're bringing to life, in one place.</p>
+      </div>
 
-    <section>
-      <h2>My events</h2>
-      <p id="status" role="status" class="status">Loading your events...</p>
-      <ul id="my-events" class="event-list"></ul>
+      <div class="organizer-events-content">
+        <p id="status" role="status" class="status">Loading your events...</p>
+        <ul id="my-events" class="event-list organizer-event-list"></ul>
+      </div>
     </section>
+
   </main>
+
+  <footer class="site-footer organizer-footer">
+    <a class="brand" href="/">SPIDGE EVENTS<span>.</span></a>
+    <p>MAKE ROOM FOR REAL EXPERIENCES.</p>
+    <span>© 2026 SPIDGE EVENTS</span>
+  </footer>
 
   <script type="module" src="/js/pages/organizer.js"></script>
 </body>

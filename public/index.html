@@ -3,73 +3,143 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080a14">
+  <meta name="theme-color" content="#f3f0e8">
   <meta name="description" content="Discover unforgettable events, book tickets and experience more with Spidge Events.">
-  <title>Spidge Events — Discover What's Happening</title>
+  <title>SPIDGE EVENTS — Find Your People. Find Your Moment.</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
 </head>
-<body>
+<body class="home-page">
   <header class="site-header">
-    <a class="brand" href="/"><span class="brand-mark">S</span>SPIDGE EVENTS</a>
+    <a class="brand" href="/" aria-label="Spidge Events home">
+      <span class="brand-mark">S</span>
+      <span>SPIDGE<span class="brand-light"> EVENTS</span></span>
+    </a>
+
     <nav class="header-nav" aria-label="Main navigation">
-      <a href="#discover">Discover</a>
-      <a href="/docs">API docs</a>
-      <a class="nav-cta" href="/login.html">Sign in / Join</a>
+      <a href="#discover">Explore</a>
+      <a href="/docs">Developers</a>
+      <a class="nav-cta" href="/login.html">Sign in <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
 
-  <main>
+  <main class="home-main">
     <section class="hero">
-      <div class="hero-content">
-        <span class="eyebrow">Find your next experience</span>
-        <h1>Make plans.<br><span>Make memories.</span></h1>
-        <p>Discover events worth showing up for. Find your people, explore new experiences and book your next unforgettable moment.</p>
-        <a class="hero-link" href="#discover">Explore events <span aria-hidden="true">↗</span></a>
+      <div class="hero-copy">
+        <div class="hero-kicker">
+          <span class="kicker-dot"></span>
+          YOUR CITY. YOUR PEOPLE. YOUR MOMENT.
+        </div>
+
+        <h1>Life happens<br>when you <span>show up.</span></h1>
+
+        <p class="hero-description">
+          From the rooms that move you to the nights you never forget.
+          Find the experiences worth leaving home for.
+        </p>
+
+        <div class="hero-actions">
+          <a class="hero-link" href="#discover">
+            Find your next event <span aria-hidden="true">↗</span>
+          </a>
+          <span class="hero-note">Discover. Book. Be there.</span>
+        </div>
+      </div>
+
+      <div class="hero-art" aria-label="Illustrated event poster">
+        <div class="hero-art-top">
+          <span>SPIDGE SELECTS</span>
+          <span>001 / EXPERIENCE</span>
+        </div>
+
+        <div class="hero-art-center">
+          <span class="art-overline">THE WORLD IS OUT THERE</span>
+          <span class="art-word art-word-one">GO</span>
+          <span class="art-word art-word-two">FEEL</span>
+          <span class="art-word art-word-three">MORE.</span>
+          <span class="art-stamp">MAKE<br>IT<br>COUNT</span>
+        </div>
+
+        <div class="hero-art-bottom">
+          <span>GOOD PEOPLE. GREAT EXPERIENCES.</span>
+          <span>SP / 2026</span>
+        </div>
+      </div>
+
+      <div class="hero-index" aria-hidden="true">
+        <span>01</span>
+        <span class="hero-index-line"></span>
+        <span>DISCOVER WHAT MOVES YOU</span>
       </div>
     </section>
 
-    <section id="discover" aria-labelledby="discover-title">
+    <section id="discover" class="discover-section" aria-labelledby="discover-title">
       <div class="section-heading">
         <div>
-          <span class="eyebrow">What's happening</span>
-          <h2 id="discover-title">Discover events</h2>
-          <p>Find something exciting happening near you.</p>
+          <span class="section-kicker">THE CITY IS CALLING</span>
+          <h2 id="discover-title">Find something<br><span>worth showing up for.</span></h2>
         </div>
+        <p class="section-intro">
+          Your next favourite memory could be one search away.
+          Explore what's happening and make your plans.
+        </p>
+      </div>
+
+      <div class="discover-rule">
+        <span>THE EVENT EDIT</span>
+        <span>FIND YOUR NEXT EXPERIENCE <span aria-hidden="true">↘</span></span>
       </div>
 
       <form id="filters" class="filters">
-        <div class="field">
-          <label for="q">Search events</label>
-          <input id="q" name="q" type="search" placeholder="Search title or venue">
+        <div class="field search-field">
+          <label for="q">WHAT ARE YOU LOOKING FOR?</label>
+          <input id="q" name="q" type="search" placeholder="Event, artist, venue...">
         </div>
+
         <div class="field">
-          <label for="city">City</label>
-          <select id="city" name="city"><option value="">All cities</option></select>
+          <label for="city">WHERE</label>
+          <select id="city" name="city">
+            <option value="">Everywhere</option>
+          </select>
         </div>
+
         <div class="field">
-          <label for="maxPrice">Maximum price (₦)</label>
+          <label for="maxPrice">YOUR BUDGET (₦)</label>
           <input id="maxPrice" name="maxPrice" type="number" min="0" step="100" inputmode="numeric" placeholder="Any price">
         </div>
+
         <div class="field">
-          <label for="sort">Sort by</label>
+          <label for="sort">ORDER BY</label>
           <select id="sort" name="sort">
-            <option value="date">Date</option>
+            <option value="date">Upcoming</option>
             <option value="price">Price</option>
             <option value="availability">Availability</option>
           </select>
         </div>
-        <button type="submit" class="primary">Search events</button>
+
+        <button type="submit" class="primary">Find events <span aria-hidden="true">↗</span></button>
       </form>
 
-      <p id="status" role="status" aria-live="polite" class="status">Loading events...</p>
+      <div class="results-heading">
+        <p id="status" role="status" aria-live="polite" class="status">Loading events...</p>
+        <span>REAL PLANS. REAL EXPERIENCES.</span>
+      </div>
+
       <ul id="events" class="event-list"></ul>
     </section>
   </main>
 
-  <footer>© 2026 Spidge Events. Discover more. Experience more.</footer>
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="/">
+      <span class="brand-mark">S</span>
+      <span>SPIDGE<span class="brand-light"> EVENTS</span></span>
+    </a>
+    <p>Make room for more life.</p>
+    <span>© 2026 SPIDGE EVENTS</span>
+  </footer>
+
   <script type="module" src="/js/pages/home.js"></script>
 </body>
 </html>

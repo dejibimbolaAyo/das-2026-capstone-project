@@ -1,4 +1,4 @@
-import { getToken } from './session.js';
+﻿import { getToken } from './session.js';
 
 const API_BASE = '/api';
 
@@ -91,7 +91,9 @@ export function listEvents({
 }
 
 export function getEvent(id) {
-  return request(`/events/${encodeURIComponent(id)}`);
+  return request(`/events/${encodeURIComponent(id)}`, {
+    auth: false,
+  });
 }
 
 // Authentication
@@ -173,3 +175,4 @@ export function unpublishEvent(eventId) {
     method: 'POST',
   });
 }
+

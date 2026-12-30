@@ -3,24 +3,57 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My Tickets | Event Ticketing</title>
+    <meta name="theme-color" content="#f3f0e8">
+    <title>My Tickets | SPIDGE EVENTS</title>
     <link rel="stylesheet" href="/css/styles.css">
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
-      <nav>
-        <a href="/">Browse events</a>
+      <a class="brand" href="/">SPIDGE EVENTS</a>
+      <nav aria-label="Main navigation">
+        <a href="/">Explore events</a>
+        <a href="/tickets" aria-current="page">My tickets</a>
         <a href="/login">Account</a>
       </nav>
     </header>
 
-    <main>
-      <h1>My Tickets</h1>
-      <p>View your bookings and their payment status.</p>
-      <p id="status" role="status" class="status">Loading your tickets...</p>
-      <ul id="tickets" class="event-list"></ul>
+    <main class="tickets-page">
+      <section class="tickets-hero">
+        <div>
+          <p class="section-kicker">YOUR SPIDGE ACCOUNT</p>
+          <h1>Your experiences.<br><span>Your memories.</span></h1>
+          <p class="tickets-intro">
+            Every ticket is a chance to make another great memory.
+            Keep track of your bookings right here.
+          </p>
+        </div>
+        <div class="tickets-hero-art">
+          <span>SPIDGE</span>
+          <strong>GOOD<br>THINGS<br>HAPPEN<br><em>LIVE.</em></strong>
+          <small>YOUR NEXT EXPERIENCE AWAITS</small>
+        </div>
+      </section>
+
+      <section class="tickets-content">
+        <div class="tickets-section-heading">
+          <div>
+            <p class="section-kicker">YOUR COLLECTION</p>
+            <h2>My tickets</h2>
+          </div>
+          <a href="/" class="secondary-link">Discover events ↗</a>
+        </div>
+
+        <p id="status" role="status" class="status tickets-status">
+          Loading your tickets...
+        </p>
+        <ul id="tickets" class="event-list tickets-list"></ul>
+      </section>
     </main>
+
+    <footer class="site-footer">
+      <a class="brand" href="/">SPIDGE EVENTS</a>
+      <p>Make plans. Find your people. Be there.</p>
+    </footer>
 
     <script type="module" src="/js/pages/tickets.js"></script>
   </body>

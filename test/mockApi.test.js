@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, afterEach } from 'node:test';
+﻿import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
@@ -114,14 +114,11 @@ describe('Build 7 frontend API', () => {
       assert.equal(url.searchParams.get('sort'), 'price');
     });
 
-    it('gets one event using an authenticated request', async () => {
+    it('gets one event without authentication', async () => {
       await getEvent('event-123');
 
       assert.equal(lastRequest().url, '/api/events/event-123');
-      assert.equal(
-        lastRequest().options.headers.Authorization,
-        'Bearer test-jwt-token',
-      );
+      assert.equal(lastRequest().options.headers.Authorization, undefined);
     });
 
     it('encodes special characters in event IDs', async () => {
@@ -349,3 +346,4 @@ describe('Build 7 frontend API', () => {
     });
   });
 });
+

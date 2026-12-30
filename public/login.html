@@ -1,73 +1,143 @@
 ﻿<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Login and Signup | Event Ticketing</title>
-    <link rel="stylesheet" href="/css/styles.css">
-  </head>
-  <body>
-    <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
-      <a href="/">Browse events</a>
-    </header>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171916">
+  <title>Join SPIDGE EVENTS — Your Next Experience Starts Here</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="auth-page">
+  <header class="site-header auth-header">
+    <a class="brand" href="/" aria-label="SPIDGE EVENTS home">
+      <span class="brand-mark">S</span>
+      <span>SPIDGE<span class="brand-light"> EVENTS</span></span>
+    </a>
+    <a class="back-home" href="/">← Back to discover</a>
+  </header>
 
-    <main>
-      <h1>Welcome</h1>
-      <p>Log in to your account or create a new one.</p>
+  <main class="auth-main">
+    <section class="auth-showcase">
+      <div class="auth-showcase-top">
+        <span>THE SPIDGE EXPERIENCE</span>
+        <span>EST. 2026</span>
+      </div>
 
-      <section>
-        <h2>Log in</h2>
-        <form id="login-form" class="filters">
-          <div class="field">
-            <label for="login-email">Email address</label>
-            <input id="login-email" name="email" type="email" autocomplete="email" required>
+      <div class="auth-showcase-content">
+        <span class="auth-kicker">MORE THAN JUST AN EVENT.</span>
+        <h1>Be where<br>life <span>happens.</span></h1>
+        <p>
+          Find your people. Discover new experiences.
+          Make memories that stay long after the night ends.
+        </p>
+        <div class="auth-showcase-stamp">
+          <span>SHOW UP.</span>
+          <span>FEEL MORE.</span>
+        </div>
+      </div>
+
+      <div class="auth-showcase-bottom">
+        <span>GOOD PEOPLE. GREAT EXPERIENCES.</span>
+        <span>SP / 001</span>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-panel-heading">
+        <span class="section-kicker">YOUR NEXT CHAPTER STARTS HERE</span>
+        <h2>Welcome <span>in.</span></h2>
+        <p>Sign in to continue or create an account to get started.</p>
+      </div>
+
+      <div class="auth-forms">
+        <section class="auth-form-section">
+          <div class="auth-form-heading">
+            <span class="auth-number">01</span>
+            <div>
+              <h3>Already a member?</h3>
+              <p>Pick up right where you left off.</p>
+            </div>
           </div>
 
-          <div class="field">
-            <label for="login-password">Password</label>
-            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+          <form id="login-form" class="auth-form">
+            <div class="field">
+              <label for="login-email">EMAIL ADDRESS</label>
+              <input id="login-email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
+            </div>
+
+            <div class="field">
+              <label for="login-password">PASSWORD</label>
+              <input id="login-password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+            </div>
+
+            <button id="login-button" type="submit" class="primary auth-submit">
+              Log in <span aria-hidden="true">↗</span>
+            </button>
+            <p id="login-message" role="alert" class="error"></p>
+          </form>
+        </section>
+
+        <div class="auth-divider">
+          <span></span>
+          <span>OR CREATE AN ACCOUNT</span>
+          <span></span>
+        </div>
+
+        <section class="auth-form-section signup-section">
+          <div class="auth-form-heading">
+            <span class="auth-number">02</span>
+            <div>
+              <h3>New around here?</h3>
+              <p>There's a place for you at SPIDGE.</p>
+            </div>
           </div>
 
-          <button id="login-button" type="submit" class="primary">Log in</button>
-          <p id="login-message" role="alert" class="error"></p>
-        </form>
-      </section>
+          <form id="signup-form" class="auth-form">
+            <div class="field">
+              <label for="signup-name">FULL NAME</label>
+              <input id="signup-name" name="name" type="text" placeholder="Your full name" autocomplete="name">
+            </div>
 
-      <hr>
+            <div class="field">
+              <label for="signup-email">EMAIL ADDRESS</label>
+              <input id="signup-email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
+            </div>
 
-      <section>
-        <h2>Create an account</h2>
-        <form id="signup-form" class="filters">
-          <div class="field">
-            <label for="signup-name">Full name</label>
-            <input id="signup-name" name="name" type="text" autocomplete="name">
-          </div>
+            <div class="field">
+              <label for="signup-password">CREATE PASSWORD</label>
+              <input id="signup-password" name="password" type="password" minlength="8" placeholder="At least 8 characters" autocomplete="new-password" required>
+            </div>
 
-          <div class="field">
-            <label for="signup-email">Email address</label>
-            <input id="signup-email" name="email" type="email" autocomplete="email" required>
-          </div>
+            <div class="field">
+              <label for="signup-role">I WANT TO</label>
+              <select id="signup-role" name="role" required>
+                <option value="attendee">Attend events and book tickets</option>
+                <option value="organizer">Create and manage events</option>
+              </select>
+            </div>
 
-          <div class="field">
-            <label for="signup-password">Password (at least 8 characters)</label>
-            <input id="signup-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
-          </div>
+            <button id="signup-button" type="submit" class="auth-submit">
+              Create my account <span aria-hidden="true">↗</span>
+            </button>
+            <p id="signup-message" role="alert" class="error"></p>
+          </form>
+        </section>
+      </div>
 
-          <div class="field">
-            <label for="signup-role">Account type</label>
-            <select id="signup-role" name="role" required>
-              <option value="attendee">Attendee — book event tickets</option>
-              <option value="organizer">Organizer — create and manage events</option>
-            </select>
-          </div>
+      <p class="auth-footnote">
+        By joining SPIDGE EVENTS, you're one step closer to your next great experience.
+      </p>
+    </section>
+  </main>
 
-          <button id="signup-button" type="submit" class="primary">Create account</button>
-          <p id="signup-message" role="alert" class="error"></p>
-        </form>
-      </section>
-    </main>
+  <footer class="auth-footer">
+    <span>© 2026 SPIDGE EVENTS</span>
+    <a href="/">DISCOVER WHAT'S HAPPENING ↗</a>
+  </footer>
 
-    <script type="module" src="/js/pages/login.js"></script>
-  </body>
+  <script type="module" src="/js/pages/login.js"></script>
+</body>
 </html>

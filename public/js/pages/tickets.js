@@ -41,15 +41,16 @@ async function createTicketItem(booking) {
   }
 
   const details = el('div', { class: 'tier-info' }, [
-    el('h2', { text: eventTitle }),
+    el('p', { class: 'section-kicker', text: 'SPIDGE EVENTS / BOOKING' }),
+    el('h2', { class: 'ticket-event-title', text: eventTitle }),
     el('p', { class: 'meta', text: `Booking reference: ${booking.reference}` }),
     el('p', { text: `Quantity: ${booking.quantity}` }),
-    el('p', { class: 'price', text: formatMoney(booking.amountCents) }),
+    el('p', { class: 'price ticket-price', text: formatMoney(booking.amountCents) }),
     el('p', { class: 'meta', text: `Status: ${booking.status}` }),
     el('p', { class: 'meta', text: `Booked: ${formatDate(booking.createdAt)}` }),
   ]);
 
-  const item = el('li', { class: 'tier' }, [details]);
+  const item = el('li', { class: 'tier ticket-card' }, [details]);
 
   if (booking.status === 'pending') {
     const message = el('p', { role: 'alert', class: 'error', text: '' });
@@ -83,3 +84,4 @@ async function createTicketItem(booking) {
 }
 
 loadTickets();
+

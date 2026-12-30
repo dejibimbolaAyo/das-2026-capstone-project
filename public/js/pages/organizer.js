@@ -21,7 +21,7 @@ eventForm.addEventListener('submit', async (event) => {
 
   eventMessage.textContent = '';
   createButton.disabled = true;
-  createButton.textContent = 'Creating...';
+  createButton.textContent = 'Creating event...';
 
   try {
     const startsAt = new Date(formData.get('startsAt')).toISOString();
@@ -34,7 +34,7 @@ eventForm.addEventListener('submit', async (event) => {
     });
 
     eventForm.reset();
-    eventMessage.textContent = 'Event created successfully. Add its ticket tier below.';
+    eventMessage.textContent = 'Event created successfully. Add its ticket tiers below.';
     await loadEvents();
   } catch (error) {
     eventMessage.textContent = error.message;
@@ -53,7 +53,7 @@ async function loadEvents() {
     const events = result.events ?? [];
 
     if (events.length === 0) {
-      status.textContent = 'You have not created any events yet.';
+      status.textContent = 'You have not created any events yet. Create your first event above.';
       return;
     }
 
@@ -68,41 +68,77 @@ async function loadEvents() {
 }
 
 function createEventCard(event) {
-  const card = el('li', { class: 'tier' });
+  const card = el('li', { class: 'organizer-event-card' });
 
-  const details = el('div', { class: 'tier-info' }, [
-    el('h2', { text: event.title }),
-    el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
-    el('p', { class: 'meta', text: formatDate(event.startsAt) }),
-    el('p', { text: `Status: ${event.status}` }),
-    el('p', { text: `Tickets: ${event.tierCount ?? event.tiers.length}` }),
+  const heading = el('div', { class: 'organizer-event-card-heading' }, [
+    el('div', { class: 'organizer-event-card-title' }, [
+      el('p', { class: 'organizer-card-kicker', text: 'YOUR EVENT / SPIDGE EVENTS' }),
+      el('h3', { text: event.title }),
+    ]),
+    el('span', {
+      class: `organizer-event-status organizer-status-${event.status}`,
+      text: event.status.toUpperCase(),
+    }),
   ]);
 
-  const tierList = el('ul', { class: 'tier-list' });
+  const facts = el('div', { class: 'organizer-event-facts' }, [
+    el('div', {}, [
+      el('span', { text: 'LOCATION' }),
+      el('strong', { text: `${event.city}${event.venue ? ` · ${event.venue}` : ''}` }),
+    ]),
+    el('div', {}, [
+      el('span', { text: 'DATE & TIME' }),
+      el('strong', { text: formatDate(event.startsAt) }),
+    ]),
+    el('div', {}, [
+      el('span', { text: 'TICKET TIERS' }),
+      el('strong', { text: String(event.tierCount ?? (event.tiers ?? []).length) }),
+    ]),
+  ]);
+
+  const ticketHeading = el('div', { class: 'organizer-ticket-heading' }, [
+    el('h4', { text: 'Ticket categories' }),
+    el('span', { text: `${(event.tiers ?? []).length} TIER(S)` }),
+  ]);
+
+  const tierList = el('ul', { class: 'organizer-tier-list' });
 
   for (const tier of event.tiers ?? []) {
     tierList.append(
-      el('li', { class: 'tier' }, [
-        el('h3', { text: tier.name }),
-        el('p', { text: formatMoney(tier.priceCents) }),
-        el('p', { class: 'meta', text: `${tier.seatsLeft} seats remaining` }),
+      el('li', { class: 'organizer-tier-card' }, [
+        el('div', { class: 'organizer-tier-top' }, [
+          el('h5', { text: tier.name }),
+          el('span', { text: formatMoney(tier.priceCents) }),
+        ]),
+        el('p', {
+          class: 'organizer-tier-seats',
+          text: `${tier.seatsLeft} seats remaining`,
+        }),
       ]),
     );
   }
 
-  card.append(details, tierList);
+  if ((event.tiers ?? []).length === 0) {
+    tierList.append(
+      el('li', {
+        class: 'organizer-no-tiers',
+        text: 'No ticket categories yet. Add your first ticket tier below.',
+      }),
+    );
+  }
+
+  card.append(heading, facts, ticketHeading, tierList);
 
   if (event.status === 'draft') {
     card.append(createTierForm(event));
     card.append(createPublishButton(event));
   } else {
     card.append(
-      el('p', {}, [
-        el('a', {
-          href: `/event?id=${encodeURIComponent(event.id)}`,
-          text: 'View published event',
-        }),
-      ]),
+      el('a', {
+        class: 'organizer-view-link',
+        href: `/event?id=${encodeURIComponent(event.id)}`,
+        text: 'View published event ↗',
+      }),
       createUnpublishButton(event),
     );
   }
@@ -111,12 +147,17 @@ function createEventCard(event) {
 }
 
 function createTierForm(event) {
-  const form = el('form', { class: 'tier-form' });
+  const form = el('form', { class: 'organizer-tier-form' });
   const message = el('p', { role: 'alert', class: 'error', text: '' });
+
+  const heading = el('div', { class: 'organizer-tier-form-heading' }, [
+    el('h4', { text: 'Add a ticket category' }),
+    el('p', { text: 'Set the ticket name, actual selling price and available quantity.' }),
+  ]);
 
   const name = el('input', {
     name: 'name',
-    placeholder: 'Ticket tier name',
+    placeholder: 'e.g. Regular, VIP, Early Bird',
     required: true,
   });
 
@@ -125,7 +166,7 @@ function createTierForm(event) {
     type: 'number',
     min: 0,
     step: 0.01,
-    placeholder: 'Price in naira',
+    placeholder: 'e.g. 5000',
     required: true,
   });
 
@@ -134,23 +175,33 @@ function createTierForm(event) {
     type: 'number',
     min: 1,
     step: 1,
-    placeholder: 'Ticket capacity',
+    placeholder: 'e.g. 100',
     required: true,
   });
 
   const button = el('button', {
     type: 'submit',
-    class: 'primary',
-    text: 'Add ticket tier',
+    class: 'primary organizer-tier-button',
+    text: 'Add ticket tier ↗',
   });
 
   form.append(
-    el('label', { text: 'Tier name' }),
-    name,
-    el('label', { text: 'Price (₦)' }),
-    price,
-    el('label', { text: 'Capacity' }),
-    capacity,
+    heading,
+    el('div', { class: 'organizer-tier-fields' }, [
+      el('div', { class: 'field' }, [
+        el('label', { text: 'Ticket name' }),
+        name,
+      ]),
+      el('div', { class: 'field' }, [
+        el('label', { text: 'Selling price (₦)' }),
+        price,
+        el('small', { text: 'Enter the actual naira amount. Example: 5000 = ₦5,000.' }),
+      ]),
+      el('div', { class: 'field' }, [
+        el('label', { text: 'Available tickets' }),
+        capacity,
+      ]),
+    ]),
     button,
     message,
   );
@@ -161,28 +212,39 @@ function createTierForm(event) {
     if (!requireRole('organizer')) return;
 
     const priceValue = Number(price.value);
+    const capacityValue = Number(capacity.value);
 
     if (!Number.isFinite(priceValue) || priceValue < 0) {
       message.textContent = 'Enter a valid ticket price.';
       return;
     }
 
+    if (!Number.isSafeInteger(Math.round(priceValue * 100))) {
+      message.textContent = 'The ticket price is too large.';
+      return;
+    }
+
+    if (!Number.isSafeInteger(capacityValue) || capacityValue < 1) {
+      message.textContent = 'Enter a valid ticket capacity.';
+      return;
+    }
+
     button.disabled = true;
-    button.textContent = 'Adding...';
+    button.textContent = 'Adding ticket...';
     message.textContent = '';
 
     try {
       await api.addTier(event.id, {
         name: name.value.trim(),
         priceCents: Math.round(priceValue * 100),
-        capacity: Number(capacity.value),
+        capacity: capacityValue,
       });
 
       await loadEvents();
     } catch (error) {
       message.textContent = error.message;
       button.disabled = false;
-      button.textContent = 'Add ticket tier';
+      button.textContent = 'Add ticket tier ↗';
     }
   });
 
@@ -192,8 +254,8 @@ function createTierForm(event) {
 function createPublishButton(event) {
   const button = el('button', {
     type: 'button',
-    class: 'primary',
-    text: 'Publish event',
+    class: 'primary organizer-publish-button',
+    text: 'Publish event ↗',
   });
 
   button.addEventListener('click', async () => {
@@ -208,7 +270,7 @@ function createPublishButton(event) {
     } catch (error) {
       status.textContent = `Could not publish event: ${error.message}`;
       button.disabled = false;
-      button.textContent = 'Publish event';
+      button.textContent = 'Publish event ↗';
     }
   });
 
@@ -218,6 +280,7 @@ function createPublishButton(event) {
 function createUnpublishButton(event) {
   const button = el('button', {
     type: 'button',
+    class: 'organizer-unpublish-button',
     text: 'Unpublish event',
   });
 
