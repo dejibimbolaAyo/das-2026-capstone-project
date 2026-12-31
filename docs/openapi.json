@@ -3,7 +3,7 @@
   "info": {
     "title": "Event Ticketing API",
     "version": "0.5.0",
-    "description": "The Build 4 API: create events and ticket tiers, publish them, search, book, pay with a mock card and cancel.\n\nSince Build 5, data is stored in **SQLite** (`data/ticketing.db`) and survives a restart. When many people book the last seats at the same moment, exactly enough of them succeed and the rest get `SOLD_OUT`.\n\n**Who you are.** Until Build 7 adds login, send an `x-user-id` header on every call that changes data.\n\n**Money** is always a whole number of the smallest unit (kobo or cents): `500000` is 5,000.00.\n\n**Errors** always have the same shape: `{ \"error\": { \"code\": \"SOLD_OUT\", \"message\": \"...\" } }`."
+    "description": "The Build 7 API: authenticate users with signed JWT tokens, manage events, book tickets and make mock payments.\n\nSince Build 5, data is stored in **SQLite** (`data/ticketing.db`) and survives a restart. When many people book the last seats at the same moment, exactly enough of them succeed and the rest get `SOLD_OUT`.\n\n**Authentication.** Sign up or log in to receive a signed JWT. Send it using the Authorization: Bearer header on protected requests.\n\n**Money** is always a whole number of the smallest unit (kobo or cents): `500000` is 5,000.00.\n\n**Errors** always have the same shape: `{ \"error\": { \"code\": \"SOLD_OUT\", \"message\": \"...\" } }`."
   },
   "servers": [
     {
@@ -12,6 +12,10 @@
     }
   ],
   "tags": [
+    {
+      "name": "Authentication",
+      "description": "Signup, login and account profile."
+    },
     {
       "name": "Events",
       "description": "Organizers create and publish events. Anyone can search published ones."
@@ -25,6 +29,146 @@
     }
   ],
   "paths": {
+    "/api/auth/signup": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Create an account",
+        "operationId": "signup",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created and signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The input is missing or wrong. Possible codes: `VALIDATION`, `INVALID_JSON`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An account already uses this email. Possible codes: `EMAIL_TAKEN`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Log in",
+        "operationId": "login",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The input is missing or wrong. Possible codes: `VALIDATION`, `INVALID_JSON`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Email or password is incorrect. Possible codes: `INVALID_CREDENTIALS`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get the current user",
+        "operationId": "getMe",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The authenticated user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -62,7 +206,7 @@
         "operationId": "createEvent",
         "security": [
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "requestBody": {
@@ -97,7 +241,7 @@
             }
           },
           "401": {
-            "description": "No `x-user-id` header. Possible codes: `UNAUTHENTICATED`.",
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -215,6 +359,60 @@
         }
       }
     },
+    "/api/organizer/events": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "List my events",
+        "operationId": "listOwnEvents",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Events owned by the authenticated organizer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EventDetail"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You are not the owner. Possible codes: `FORBIDDEN`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{id}": {
       "get": {
         "tags": [
@@ -226,7 +424,7 @@
         "security": [
           {},
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "parameters": [
@@ -274,7 +472,7 @@
         "operationId": "addTier",
         "security": [
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "parameters": [
@@ -320,7 +518,7 @@
             }
           },
           "401": {
-            "description": "No `x-user-id` header. Possible codes: `UNAUTHENTICATED`.",
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -362,7 +560,7 @@
         "operationId": "publishEvent",
         "security": [
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "parameters": [
@@ -388,7 +586,7 @@
             }
           },
           "401": {
-            "description": "No `x-user-id` header. Possible codes: `UNAUTHENTICATED`.",
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -440,7 +638,7 @@
         "operationId": "unpublishEvent",
         "security": [
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "parameters": [
@@ -466,7 +664,7 @@
             }
           },
           "401": {
-            "description": "No `x-user-id` header. Possible codes: `UNAUTHENTICATED`.",
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -499,6 +697,58 @@
       }
     },
     "/api/bookings": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "List my bookings",
+        "operationId": "listMyBookings",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bookings belonging to the authenticated attendee.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bookings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Booking"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "You are not the owner. Possible codes: `FORBIDDEN`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "Bookings"
@@ -508,7 +758,7 @@
         "operationId": "book",
         "security": [
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "requestBody": {
@@ -543,7 +793,7 @@
             }
           },
           "401": {
-            "description": "No `x-user-id` header. Possible codes: `UNAUTHENTICATED`.",
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -584,7 +834,7 @@
         "operationId": "getBooking",
         "security": [
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "parameters": [
@@ -610,7 +860,7 @@
             }
           },
           "401": {
-            "description": "No `x-user-id` header. Possible codes: `UNAUTHENTICATED`.",
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -652,7 +902,7 @@
         "operationId": "pay",
         "security": [
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "parameters": [
@@ -710,7 +960,7 @@
             }
           },
           "401": {
-            "description": "No `x-user-id` header. Possible codes: `UNAUTHENTICATED`.",
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -772,7 +1022,7 @@
         "operationId": "cancel",
         "security": [
           {
-            "UserId": []
+            "BearerAuth": []
           }
         ],
         "parameters": [
@@ -798,7 +1048,7 @@
             }
           },
           "401": {
-            "description": "No `x-user-id` header. Possible codes: `UNAUTHENTICATED`.",
+            "description": "A valid Bearer token is required. Possible codes: `UNAUTHENTICATED`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -843,14 +1093,100 @@
   },
   "components": {
     "securitySchemes": {
-      "UserId": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "x-user-id",
-        "description": "Who is calling, for example `ada` or `org-1`. Stands in for login until Build 7."
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Sign in to receive a JWT access token."
       }
     },
     "schemas": {
+      "SignupInput": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "format": "password"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "attendee",
+              "organizer",
+              "staff"
+            ],
+            "default": "attendee"
+          }
+        }
+      },
+      "LoginInput": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "attendee",
+              "organizer",
+              "staff"
+            ]
+          }
+        }
+      },
+      "AuthResult": {
+        "type": "object",
+        "required": [
+          "user",
+          "token"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "token": {
+            "type": "string",
+            "description": "Signed JWT access token."
+          }
+        }
+      },
       "Error": {
         "type": "object",
         "required": [
